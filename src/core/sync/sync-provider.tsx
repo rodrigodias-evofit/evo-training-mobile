@@ -27,6 +27,8 @@ export interface SyncValue {
   refresh: () => Promise<RefreshOutcome>;
   /** Lê de novo o resumo e o pacote guardados. */
   reload: () => Promise<void>;
+  /** Liga um motor novo depois de `stop` (o aluno desistiu de sair da conta). As telas continuam montadas. */
+  restart: () => void;
 }
 
 const SyncContext = createContext<SyncValue | null>(null);
@@ -57,6 +59,7 @@ function UserSync({ client, store, userId, isCurrentUser, now = Date.now, childr
   const [summary, setSummary] = useState<PendingSummary>(EMPTY);
   const [engineState, setEngineState] = useState<EngineState>({ kind: 'idle' });
   const [online, setOnline] = useState(true);
+  const [generation, setGeneration] = useState(0);
   const alive = useRef(true);
   const nowRef = useRef(now);
 
@@ -138,7 +141,9 @@ function UserSync({ client, store, userId, isCurrentUser, now = Date.now, childr
       stopLoop();
       void engine?.stop();
     };
-  }, [client, store, userId, isCurrentUser, syncApi, refresh, reload]);
+  }, [client, store, userId, isCurrentUser, syncApi, refresh, reload, generation]);
+
+  const restart = useCallback(() => setGeneration((n) => n + 1), []);
 
   const record = useCallback(async (entity: string, id: string, data: unknown, deleted = false) => {
     if (!base) throw new Error('SYNC_NOT_READY');
@@ -154,8 +159,8 @@ function UserSync({ client, store, userId, isCurrentUser, now = Date.now, childr
   }, [base]);
 
   const value = useMemo<SyncValue | null>(
-    () => (base ? { engine: base.engine, deviceId: base.deviceId, store, pack, summary, engineState, online, refresh, reload, record, flushNow } : null),
-    [base, store, pack, summary, engineState, online, refresh, reload, record, flushNow],
+    () => (base ? { engine: base.engine, deviceId: base.deviceId, store, pack, summary, engineState, online, refresh, reload, record, flushNow, restart } : null),
+    [base, store, pack, summary, engineState, online, refresh, reload, record, flushNow, restart],
   );
 
   return <SyncContext value={value}>{children}</SyncContext>;

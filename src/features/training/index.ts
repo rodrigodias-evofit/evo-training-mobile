@@ -8,5 +8,5 @@ export { FinishForm } from './components/FinishForm';
 export { PainForm } from './components/PainForm';
 export { PendingList } from './components/PendingList';
 export { useTraining, useWeekVersion } from './hooks';
-export { confirmLogout, logoutQuestion, ownerOnLogin, prepareLogout } from './logout-guard';
+export { confirmLogout, createLeaveFlow, logoutQuestion, ownerOnLogin, prepareLogout, type LeaveFlow } from './logout-guard';
 export { withOfflinePack } from './offline-week';

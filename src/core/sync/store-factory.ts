@@ -21,3 +21,13 @@ export async function claimStore(store: LocalStore, userId: string, newId: () =>
     return { owner, deviceId };
   });
 }
+
+/**
+ * Quem é o dono do banco aberto, visto por quem vai entrar. `same`: o mesmo aluno; o envio continua.
+ * `other`: o banco guarda registros de outra conta; a tela pergunta antes de `wipe()`. `empty`: o banco não tem dono.
+ */
+export async function ownerOnLogin(store: LocalStore, userId: string): Promise<'same' | 'other' | 'empty'> {
+  const owner = await store.get(SYNC_KEYS.owner);
+  if (owner === null) return 'empty';
+  return owner === userId ? 'same' : 'other';
+}

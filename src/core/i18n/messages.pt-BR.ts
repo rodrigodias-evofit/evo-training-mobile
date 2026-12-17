@@ -18,6 +18,10 @@ export const messages = {
     sessionEnded: 'Sua sessão terminou. Entre de novo.',
     forgot: 'Esqueci a senha',
     haveInvite: 'Tenho um convite',
+    otherAccount: 'Há registros de outra conta neste aparelho. Entrar apaga esses registros. Continuar?',
+    otherAccountYes: 'Apagar e entrar',
+    otherAccountNo: 'Cancelar',
+    cancelled: 'Entrada cancelada. Nada foi apagado.',
   },
   account: {
     password: 'Senha',
@@ -444,9 +448,8 @@ export const messages = {
     photoDropped: 'A foto não pôde ser anexada.',
     logout: {
       question: (n: number) => `Você tem ${n} registros que ainda não foram enviados. Se sair agora, eles serão perdidos.`,
-      back: 'Voltar',
+      stay: 'Ficar',
       leave: 'Sair mesmo assim',
-      otherAccount: 'Há registros de outra conta neste aparelho. Entrar apaga esses registros. Continuar?',
     },
     pdf: {
       download: 'Baixar PDF da semana',

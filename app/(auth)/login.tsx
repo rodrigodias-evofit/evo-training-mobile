@@ -8,7 +8,7 @@ export default function LoginRoute() {
   const router = useRouter();
   return (
     <LoginScreen
-      login={(email, password) => auth.login(email, password)}
+      login={(email, password, confirmOther) => auth.login(email, password, confirmOther)}
       sessionEnded={session.status === 'signedOut' && session.ended}
       onForgot={() => router.push('/reset-request')}
       onInvite={() => router.push('/invite')}

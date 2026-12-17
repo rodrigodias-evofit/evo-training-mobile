@@ -1,6 +1,7 @@
 import type { ApiClient } from '@/api/client';
 import type { components } from '@/api/schema';
 import type { LocalStore } from '@/core/db/local-store';
+import { ownerOnLogin } from '@/core/sync/store-factory';
 import type { SessionRecord, SessionRecordStore } from './session-record';
 import type { Me, SessionState } from './session-state';
 import type { TokenVault } from './token-vault';
@@ -18,7 +19,12 @@ export type LoginResult =
   | { ok: true }
   | { ok: false; reason: 'invalid' | 'limited'; retryAfterSec: number | null }
   | { ok: false; reason: 'notAthlete' }
+  /** O aparelho guarda registros de outra conta e a pessoa não aceitou apagá-los. Nada foi apagado nem enviado. */
+  | { ok: false; reason: 'cancelled' }
   | { ok: false; reason: 'failed' };
+
+/** Pergunta à pessoa se pode apagar os registros de outra conta guardados neste aparelho. */
+export type ConfirmOtherAccount = () => Promise<boolean>;
 
 /** O que a pessoa preenche para aceitar o convite. `token` é o código do convite: ele só passa pela memória. */
 export type InviteAnswer = Omit<components['schemas']['InviteAcceptRequest'], 'client' | 'deviceLabel' | 'deviceId'>;
@@ -75,12 +81,12 @@ export class AuthService {
     return () => void this.listeners.delete(listener);
   };
 
-  async login(email: string, password: string): Promise<LoginResult> {
+  async login(email: string, password: string, confirmOther?: ConfirmOtherAccount): Promise<LoginResult> {
     try {
       const { data, error, response } = await this.d.client.POST('/v1/auth/login', {
         body: { email, password, client: 'mobile', deviceLabel: this.d.deviceLabel },
       });
-      if (data) return await this.enter(data);
+      if (data) return await this.enter(data, confirmOther);
       if (response.status !== 401 && response.status !== 429) return { ok: false, reason: 'failed' };
       return { ok: false, reason: response.status === 401 ? 'invalid' : 'limited', retryAfterSec: error?.error?.retryAfterSec ?? null };
     } catch {
@@ -144,10 +150,16 @@ export class AuthService {
     return true;
   }
 
-  private async enter({ token, user }: components['schemas']['LoginResponse']): Promise<LoginResult> {
+  private async enter({ token, user }: components['schemas']['LoginResponse'], confirmOther?: ConfirmOtherAccount): Promise<LoginResult> {
     let result: LoginResult = { ok: false, reason: 'failed' };
     this.epoch += 1;
+    const epoch = this.epoch;
     try {
+      // Antes de o token novo entrar no cofre: o banco do aluno anterior pode guardar registros não enviados.
+      if (!(await this.previousOwnerAgrees(user.id, confirmOther)) || epoch !== this.epoch) {
+        void this.revoke(token); // o token novo não fica no aparelho e não envia nenhum registro
+        return { ok: false, reason: 'cancelled' };
+      }
       // Ordem obrigatória: com o token novo no vault, o registro do usuário anterior já não existe.
       // Se o aplicativo morrer no meio, ele abre no login, e nunca no banco do usuário anterior.
       await this.d.record.clear();
@@ -170,6 +182,25 @@ export class AuthService {
     await this.d.vault.clear().catch(ignore);
     void this.revoke(token);
     return result;
+  }
+
+  /**
+   * Quem entra num aparelho em que outra conta deixou o banco (sessão encerrada pela API, sem "Sair da conta").
+   * `same` e `empty`: segue sem perguntar. `other`: pergunta; só com "sim" o banco da outra conta é apagado.
+   * Sem resposta (`confirmOther` ausente), a entrada é cancelada e nada é apagado.
+   */
+  private async previousOwnerAgrees(userId: string, confirmOther?: ConfirmOtherAccount): Promise<boolean> {
+    const previous = await this.d.record.get().catch(() => null);
+    if (!previous || previous.userId === userId) return true;
+    await this.d.store.open(previous.userId);
+    try {
+      if ((await ownerOnLogin(this.d.store, userId)) !== 'other') return true;
+      if (!(await (confirmOther?.() ?? Promise.resolve(false)).catch(() => false))) return false;
+      await this.d.store.wipe();
+      return true;
+    } finally {
+      await this.d.store.close().catch(ignore);
+    }
   }
 
   private async runRestore() {
