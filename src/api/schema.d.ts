@@ -904,6 +904,150 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/week-versions/{versionId}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Baixar o PDF da semana, ou consultar o estado dele com meta=1
+         * @description Vale o último artefato da versão (por created_at). Sem meta: devolve o arquivo (application/pdf) só com o artefato em ready. O arquivo vai com Content-Disposition attachment e o nome do artefato (por exemplo Aluno_Exemplo_Sem_3.pdf), Cache-Control private, no-store e ETag igual ao SHA-256 dos bytes, entre aspas. Sem arquivo para entregar, a rota responde 409: PDF_NOT_READY quando não há artefato, ele está em pending, rendering ou failed, ou o objeto sumiu do armazenamento (para o aluno também em qa_failed); PDF_QA_FAILED só para o treinador, com os problemas e as sugestões em details. Com meta=1: responde sempre 200 com o estado em JSON, também sem artefato (status none, artifactId nulo) e em failed, para a tela decidir o que mostrar sem tratar erro. Para o aluno, qa_failed aparece como failed, problems é sempre lista vazia e failureCode é sempre nulo. O aluno só acessa versão published do próprio caso; o treinador, versão de aluno com vínculo ativo com ele. Fora disso, 404. deliveredAt é da versão: só fica preenchido quando o PDF está ready e existe resumo de mudanças.
+         */
+        get: operations["getWeekPdf"];
+        put?: never;
+        /**
+         * Pedir o PDF de uma semana publicada
+         * @description Só de versão published. Cria o artefato em pending e enfileira o trabalho pdf.render na mesma transação; responde 202. A tela consulta a rota 60 com meta=1 a cada 3 segundos enquanto o estado for pending ou rendering. Se o último artefato da versão já está em pending ou rendering, a rota devolve esse mesmo artefato e não cria outro (status diz qual dos dois). Nos outros casos (ready, qa_failed, failed ou sem artefato) cria um artefato novo, e o último por created_at passa a valer. A semana continua publicada e visível ao aluno em qualquer resultado do PDF. O PDF nunca leva lesão, medida, refeição, foto nem autorização. A mesma Idempotency-Key não cria outro artefato.
+         */
+        post: operations["requestWeekPdf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/athletes/me/offline-pack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pacote com tudo o que o aluno precisa para treinar sem internet
+         * @description O aluno é o do token. O pacote leva a equipe, o aluno, o perfil, o estado das seis autorizações, a semana atual e a próxima (árvore completa), os exercícios dessas semanas e as 5 últimas sessões. Não leva lesão, medida, refeição, foto, nota de sessão nem nota de dor: das autorizações vai só o estado. Módulos de WOD, refeição e medida acrescentam seções próprias com chave própria (por exemplo wods). O ETag é o SHA-256 do JSON canônico (chaves em ordem) do pacote sem generatedAt, entre aspas, e muda quando qualquer parte do pacote muda, inclusive um estado de autorização. Com If-None-Match igual, a rota responde 304 sem corpo. O aparelho troca o pacote inteiro a cada 200; nunca mescla. Só consents.health igual a granted autoriza o aparelho a gravar um alerta de dor; stale vale como não concedida. generatedAt é a hora do servidor: o aparelho pode compará-la com o relógio dele para saber se está atrasado ou adiantado.
+         */
+        get: operations["getOfflinePack"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sync/batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enviar em lote os registros que o aparelho guardou (sessão, série, alerta de dor e outros)
+         * @description O aluno é o do token: o corpo nunca leva athlete_id nem tenant_id. As operações são aplicadas em ordem crescente de seq, cada uma na própria transação. Reenviar o mesmo lote é seguro: cada operação é idempotente pelo id e pela rev, e a rota não usa Idempotency-Key. Resposta 200 sempre que o lote foi lido: traz um item por operação, na ordem de seq, com result e action. Uma operação recusada não grava nada e não derruba as outras. Compare os itens por seq, entity e id; nunca por posição. result: applied = o servidor gravou; duplicate = o servidor já tinha essa rev; stale = o servidor tem rev mais nova; rejected = o servidor não gravou (o campo code diz o motivo). action diz o que o aparelho faz com o item: remove (applied, duplicate e stale), retry (PARENT_MISSING: o registro pai pode estar numa operação anterior), retry_after_update (ENTITY_UNSUPPORTED: o servidor ainda não conhece a entidade; o aparelho guarda e nunca descarta), retry_after_consent (CONSENT_REQUIRED: falta a autorização do aluno; nada foi gravado; o item fica retido até o pacote mostrar a autorização em vigor), retry_with_new_id (ID_CONFLICT: o id é de outro registro; troque o id e envie de novo) e give_up (VALIDATION, PERMISSION e DUPLICATE_RESULT: recusa definitiva). Alerta de dor (entity pain_alert): sem a autorização health em vigor, na versão vigente do texto, o servidor não grava o alerta nem a nota em lugar nenhum e devolve rejected com code CONSENT_REQUIRED; o resto do lote é aplicado. Sessão feita numa versão da semana que foi substituída por uma nova publicação continua valendo: o item vem applied (ou duplicate) com supersededVersion true. Relógio do aparelho: startedAt, finishedAt e performedAt vêm do aparelho. Hora mais de 24 horas à frente do relógio do servidor é trocada pela hora do servidor, e o item leva clamped true; 23 horas à frente fica como veio. Hora no passado fica como veio. finishedAt antes de startedAt, depois desse ajuste, é rejected com code VALIDATION. receivedAt, a hora em que o servidor gravou, é do servidor e é a que ordena. Erro 500: as operações anteriores do lote podem já ter sido gravadas. O aparelho divide o lote até achar a operação que falha; reenviar é seguro. Erro 400: o corpo está fora do formato; o aparelho também divide o lote até isolar a operação com defeito e a põe em "precisa de atenção".
+         */
+        post: operations["postSyncBatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/athletes/{athleteId}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sessões de treino do aluno, da mais recente para a mais antiga, sem as apagadas
+         * @description O treinador com vínculo ativo lê as sessões do aluno; o aluno lê as próprias, também por "me". A ordem é o dia de startedAt (no fuso da equipe) e, dentro do mesmo dia, receivedAt, da mais recente para a mais antiga: um aparelho com o relógio errado não esconde uma sessão atrás de outra. startedAt vem do aparelho; receivedAt vem do servidor. A lista não leva a nota da sessão (use a rota 66). madeOnSupersededVersion é true quando a versão da semana em que o aluno treinou deixou de ser a publicada da mesma semana; sem versão publicada é false. setsDone conta as séries não apagadas com done true.
+         */
+        get: operations["listAthleteSessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sessions/{sessionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Uma sessão de treino com as séries e a nota do aluno
+         * @description O treinador com vínculo ativo com o aluno ou o próprio aluno. Séries e sessão apagadas não aparecem (404 para a sessão). note é o texto livre do aluno (até 500 caracteres); o aplicativo avisa o aluno para não escrever informação de saúde nele. As séries vêm por setNo. performedAt vem do aparelho; receivedAt vem do servidor. madeOnSupersededVersion tem o mesmo sentido da rota 65.
+         */
+        get: operations["getSession"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pain-alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Fila de alertas de dor ainda não vistos, do mais antigo para o mais novo
+         * @description Só para o treinador. A lista só traz alertas de alunos com vínculo ativo com ele e com a autorização health em vigor, na versão vigente do texto. Aluno que não passa nessa checagem fica fora da lista, sem erro e sem pista: uma lista vazia não diz nada sobre nenhum aluno. note só vem de aluno aprovado nessa checagem. A leitura grava access.health_read uma vez por aluno por chamada. O alerta é um aviso de dor num exercício; esta rota não diz se o aluno tem lesão. createdAt é a hora em que o servidor gravou o alerta (o alerta não leva hora do aparelho). unseen aceita só true e vale true quando ausente.
+         */
+        get: operations["listPainAlerts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pain-alerts/{alertId}/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Marcar um alerta de dor como visto
+         * @description Só o treinador com vínculo ativo com o aluno do alerta. Grava seen_at e seen_by na primeira chamada; repetir mantém o primeiro registro e também responde 204. A checagem da autorização health do aluno roda em toda chamada, inclusive nas repetidas. Sem corpo.
+         */
+        post: operations["markPainAlertSeen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2112,6 +2256,475 @@ export interface components {
             timezone: string;
             /** @description Dia de current que é hoje; nulo quando current é nulo ou hoje passa de 7 dias depois de startDate. */
             todayDayIndex: number | null;
+        };
+        RequestPdfResponse: {
+            /**
+             * Format: uuid
+             * @description O artefato do PDF. A tela acompanha pela rota 60 com meta=1.
+             */
+            artifactId: string;
+            /**
+             * @description pending: acabou de entrar na fila. rendering: já estava sendo gerado e o pedido devolve o mesmo artefato.
+             * @enum {string}
+             */
+            status: "pending" | "rendering";
+        };
+        PdfProblem: {
+            /** @description Código da checagem de qualidade, por exemplo LINES_OVER_LIMIT, PAGE_OVERFLOW, PAGE_SLACK_LOW, PAGE_COUNT_MISMATCH, LINK_COUNT_MISMATCH ou LINK_HAS_ENTITY. O serviço pode acrescentar códigos novos; a tela mostra a sugestão, não o código. */
+            code: string;
+            /** @description Página do problema; nulo quando o problema é do documento inteiro. */
+            page: number | null;
+            /** @description Explicação curta em português, por exemplo "17 linhas; o máximo é 13". */
+            detail: string;
+            /** @description O que o treinador faz. Sempre preenchida; código sem sugestão própria recebe a orientação de gerar de novo e avisar o suporte. */
+            suggestion: string;
+        };
+        PdfMeta: {
+            /**
+             * Format: uuid
+             * @description Último artefato da versão. Nulo quando status é none.
+             */
+            artifactId: string | null;
+            /**
+             * @description none: a versão ainda não tem PDF pedido. pending e rendering: em geração. ready: pronto para baixar. qa_failed: não passou na checagem de qualidade (só o treinador vê; o aluno recebe failed). failed: a geração falhou.
+             * @enum {string}
+             */
+            status: "none" | "pending" | "rendering" | "ready" | "qa_failed" | "failed";
+            /** @description Nome do arquivo, por exemplo Aluno_Exemplo_Sem_3.pdf. Preenchido só em ready. */
+            fileName: string | null;
+            pages: number | null;
+            bytes: number | null;
+            /**
+             * Format: date-time
+             * @description Hora do servidor em que o PDF ficou pronto.
+             */
+            generatedAt: string | null;
+            /**
+             * @description Só para o treinador, em qa_failed e failed. Para o aluno é sempre nulo.
+             * @enum {string|null}
+             */
+            failureCode: "PDF_QA_FAILED" | "PDF_RENDER_FAILED" | null;
+            /** @description Só para o treinador, em qa_failed. Em todos os outros casos, e sempre para o aluno, é lista vazia. */
+            problems: components["schemas"]["PdfProblem"][];
+            /**
+             * Format: date-time
+             * @description Entrega da versão ao aluno: só com o PDF ready e com resumo de mudanças.
+             */
+            deliveredAt: string | null;
+        };
+        SyncOp: {
+            /** @description Número da operação na fila do aparelho. Não pode se repetir no lote: o segundo com o mesmo seq volta rejected com code VALIDATION. */
+            seq: number;
+            /** @description session, set, pain_alert, wod_result, meal ou measurement. Entidade sem tratador no servidor volta rejected com code ENTITY_UNSUPPORTED. */
+            entity: string;
+            /**
+             * Format: uuid
+             * @description Identificador do registro, gerado no aparelho (UUID v7). O servidor não cria ids.
+             */
+            id: string;
+            /** @description Revisão do registro no aparelho; sobe a cada alteração. Rev igual à do servidor: duplicate. Menor: stale. Maior ou registro novo: applied. */
+            rev: number;
+            /** @description true apaga o registro nas telas (o servidor guarda deleted_at). */
+            deleted: boolean;
+            /** @description Conteúdo da entidade (ver x-entity-data). Campo a mais ou tipo errado em data volta rejected com code VALIDATION; o resto do lote segue. */
+            data: unknown;
+        };
+        /** @description data da entidade session. */
+        SyncSessionData: {
+            /**
+             * Format: uuid
+             * @description Versão da semana em que o aluno treinou: do próprio aluno e published ou archived. Outra: PARENT_MISSING.
+             */
+            weekVersionId: string;
+            dayIndex: number;
+            /** Format: uuid */
+            deviceId: string;
+            /**
+             * Format: date-time
+             * @description Hora do aparelho. Mais de 24 horas à frente do servidor vira a hora do servidor (clamped).
+             */
+            startedAt: string;
+            /**
+             * Format: date-time
+             * @description Hora do aparelho, mesma regra de startedAt. Antes de startedAt: VALIDATION.
+             */
+            finishedAt: string | null;
+            /** @description De 1 a 10, de meio em meio ponto. */
+            effortRpe: number | null;
+            /** @description Texto livre. O aplicativo avisa para não escrever informação de saúde. */
+            note: string | null;
+        };
+        /** @description data da entidade set. Outra série ativa com o mesmo (sessionId, weekItemId, setNo) e id diferente: rejected com code DUPLICATE_RESULT. */
+        SyncSetData: {
+            /**
+             * Format: uuid
+             * @description Sessão do próprio aluno e não apagada. Outra: PARENT_MISSING.
+             */
+            sessionId: string;
+            /**
+             * Format: uuid
+             * @description Item da semana da sessão. Item de outra versão: VALIDATION.
+             */
+            weekItemId: string | null;
+            /**
+             * Format: uuid
+             * @description Exercício visível à equipe. Outro: VALIDATION.
+             */
+            exerciseId: string;
+            setNo: number;
+            loadKg: number | null;
+            reps: number | null;
+            /** @description De 1 a 10, de meio em meio ponto. */
+            rpe: number | null;
+            done: boolean;
+            /**
+             * Format: date-time
+             * @description Hora do aparelho. Mais de 24 horas à frente do servidor vira a hora do servidor (clamped).
+             */
+            performedAt: string;
+        };
+        /** @description data da entidade pain_alert. O servidor confere a autorização health antes de ler ou gravar qualquer coisa; sem ela nada é gravado, nem sem a nota. */
+        SyncPainAlertData: {
+            /**
+             * Format: uuid
+             * @description Sessão do próprio aluno e não apagada. Outra: PARENT_MISSING.
+             */
+            sessionId: string;
+            /**
+             * Format: uuid
+             * @description Exercício visível à equipe. Outro: VALIDATION.
+             */
+            exerciseId: string;
+            /** @description Texto livre. Só é gravado com a autorização health em vigor. */
+            note: string | null;
+        };
+        SyncBatchRequest: {
+            /**
+             * Format: uuid
+             * @description Aparelho que envia. Só para registro; não muda o resultado de nenhuma operação.
+             */
+            deviceId?: string;
+            /** @description De 1 a 100 operações, em até 524288 bytes de corpo. Lote vazio: 422. Mais de 100 ou corpo maior: 413. O servidor ordena por seq. */
+            ops: components["schemas"]["SyncOp"][];
+        };
+        SyncApplied: {
+            seq: number;
+            entity: string;
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            result: "applied";
+            /** @constant */
+            action: "remove";
+            /** @description Revisão que o servidor tem agora. */
+            serverRev: number;
+            /** @description O servidor trocou uma hora do aparelho que estava mais de 24 horas no futuro pela hora dele. Só aparece com o valor true. */
+            clamped?: boolean;
+            /** @description O servidor gravou o registro sem a foto, porque ela era inválida ou já tinha sido apagada. O aparelho avisa o aluno. Só aparece com o valor true. */
+            photoDropped?: boolean;
+            /** @description Só em session. A sessão foi feita numa versão da semana que já foi substituída por outra publicação. O treino vale e foi gravado. Só aparece com o valor true. */
+            supersededVersion?: boolean;
+        };
+        SyncDuplicate: {
+            seq: number;
+            entity: string;
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            result: "duplicate";
+            /** @constant */
+            action: "remove";
+            /** @description Revisão que o servidor já tinha. Nada mudou. */
+            serverRev: number;
+            /** @description Só em session; mesmo sentido de applied. Só aparece com o valor true. */
+            supersededVersion?: boolean;
+        };
+        SyncStale: {
+            seq: number;
+            entity: string;
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            result: "stale";
+            /** @constant */
+            action: "remove";
+            /** @description Revisão mais nova que o servidor já tem. Nada mudou; o aparelho descarta a pendência. */
+            serverRev: number;
+        };
+        SyncRejected: {
+            seq: number;
+            entity: string;
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            result: "rejected";
+            /**
+             * @description O que o aparelho faz: ver a descrição da rota. Cada code tem uma ação fixa.
+             * @enum {string}
+             */
+            action: "retry" | "retry_after_update" | "retry_after_consent" | "retry_with_new_id" | "give_up";
+            /**
+             * @description PARENT_MISSING (retry): o registro pai não existe, foi apagado, é de outro aluno ou a versão da semana não vale. VALIDATION (give_up): dado fora do formato, seq repetido, fim antes do início ou exercício ou item que não pertence. PERMISSION (give_up): o aluno não pode gravar isto. CONSENT_REQUIRED (retry_after_consent): falta a autorização do aluno na versão vigente do texto; nada foi gravado. DUPLICATE_RESULT (give_up): já existe um registro ativo igual naquela posição; o aparelho decide por entidade se guarda ou descarta o valor local. ID_CONFLICT (retry_with_new_id): o id pertence a outro registro. ENTITY_UNSUPPORTED (retry_after_update): o servidor ainda não conhece a entidade.
+             * @enum {string}
+             */
+            code: "PARENT_MISSING" | "VALIDATION" | "PERMISSION" | "CONSENT_REQUIRED" | "DUPLICATE_RESULT" | "ID_CONFLICT" | "ENTITY_UNSUPPORTED";
+        };
+        /** @description Resultado de uma operação. result escolhe a forma; action diz o que o aparelho faz. */
+        SyncItemResult: components["schemas"]["SyncApplied"] | components["schemas"]["SyncDuplicate"] | components["schemas"]["SyncStale"] | components["schemas"]["SyncRejected"];
+        SyncBatchResponse: {
+            /** @description Um item por operação recebida, em ordem crescente de seq. */
+            results: components["schemas"]["SyncItemResult"][];
+        };
+        OfflinePackTeam: {
+            name: string;
+            accentHex: string | null;
+            /** @description Fuso da equipe (nome IANA). */
+            timezone: string;
+        };
+        OfflinePackAthlete: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        OfflinePackProfile: {
+            /** @enum {string|null} */
+            goal: "strength" | "hypertrophy" | "conditioning" | "weight_loss" | "general" | null;
+            /** @enum {string|null} */
+            level: "beginner" | "intermediate" | "advanced" | null;
+            daysPerWeek: number | null;
+            minutesPerSession: number | null;
+        };
+        OfflinePackConsents: {
+            /**
+             * @description granted: concedida no texto vigente. stale: concedida em texto antigo e vale como não concedida. none: o aluno nunca decidiu. declined e revoked: como o nome diz.
+             * @enum {string}
+             */
+            health: "granted" | "declined" | "revoked" | "none" | "stale";
+            /**
+             * @description granted: concedida no texto vigente. stale: concedida em texto antigo e vale como não concedida. none: o aluno nunca decidiu. declined e revoked: como o nome diz.
+             * @enum {string}
+             */
+            health_diary: "granted" | "declined" | "revoked" | "none" | "stale";
+            /**
+             * @description granted: concedida no texto vigente. stale: concedida em texto antigo e vale como não concedida. none: o aluno nunca decidiu. declined e revoked: como o nome diz.
+             * @enum {string}
+             */
+            meal_ai: "granted" | "declined" | "revoked" | "none" | "stale";
+            /**
+             * @description granted: concedida no texto vigente. stale: concedida em texto antigo e vale como não concedida. none: o aluno nunca decidiu. declined e revoked: como o nome diz.
+             * @enum {string}
+             */
+            album: "granted" | "declined" | "revoked" | "none" | "stale";
+            /**
+             * @description granted: concedida no texto vigente. stale: concedida em texto antigo e vale como não concedida. none: o aluno nunca decidiu. declined e revoked: como o nome diz.
+             * @enum {string}
+             */
+            album_coach: "granted" | "declined" | "revoked" | "none" | "stale";
+            /**
+             * @description granted: concedida no texto vigente. stale: concedida em texto antigo e vale como não concedida. none: o aluno nunca decidiu. declined e revoked: como o nome diz.
+             * @enum {string}
+             */
+            bodyfat: "granted" | "declined" | "revoked" | "none" | "stale";
+        };
+        OfflinePackExercise: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description Consulta de busca do vídeo; nulo quando o exercício não tem. */
+            videoQuery: string | null;
+        };
+        OfflinePackSet: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            weekItemId: string | null;
+            /** Format: uuid */
+            exerciseId: string;
+            setNo: number;
+            loadKg: number | null;
+            reps: number | null;
+            rpe: number | null;
+            done: boolean;
+            /**
+             * Format: date-time
+             * @description Hora do aparelho.
+             */
+            performedAt: string;
+            /**
+             * Format: date-time
+             * @description Hora do servidor. Ordena a "última carga" do aluno.
+             */
+            receivedAt: string;
+        };
+        OfflinePackSession: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            weekVersionId: string;
+            dayIndex: number;
+            /**
+             * Format: date-time
+             * @description Hora do aparelho.
+             */
+            startedAt: string;
+            /**
+             * Format: date-time
+             * @description Hora do aparelho.
+             */
+            finishedAt: string | null;
+            effortRpe: number | null;
+            sets: components["schemas"]["OfflinePackSet"][];
+        };
+        /** @description Chaves além destas entram pelo registro de seções de cada módulo (por exemplo wods). As chaves acima são reservadas. */
+        OfflinePack: {
+            /** @constant */
+            schemaVersion: 1;
+            /**
+             * Format: date-time
+             * @description Hora do servidor. Fica fora do ETag.
+             */
+            generatedAt: string;
+            team: components["schemas"]["OfflinePackTeam"];
+            athlete: components["schemas"]["OfflinePackAthlete"];
+            profile: components["schemas"]["OfflinePackProfile"];
+            /** @description Só o estado de cada autorização. Nunca o dado a que ela se refere. */
+            consents: components["schemas"]["OfflinePackConsents"];
+            weeks: {
+                /** @description Publicada de maior startDate até hoje, como na rota 62. */
+                current: components["schemas"]["AthleteWeekDto"] | null;
+                /** @description Publicada com startDate depois de hoje, a mais próxima. */
+                next: components["schemas"]["AthleteWeekDto"] | null;
+            };
+            /** @description Só os exercícios que aparecem em weeks.current e weeks.next. Vazia sem semana. */
+            exercises: components["schemas"]["OfflinePackExercise"][];
+            /** @description As 5 últimas por receivedAt, sem apagadas e sem nota. */
+            recentSessions: components["schemas"]["OfflinePackSession"][];
+        } & {
+            [key: string]: unknown;
+        };
+        SessionListItem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            weekVersionId: string;
+            dayIndex: number;
+            /**
+             * Format: date-time
+             * @description Hora do aparelho.
+             */
+            startedAt: string;
+            /**
+             * Format: date-time
+             * @description Hora do aparelho.
+             */
+            finishedAt: string | null;
+            effortRpe: number | null;
+            /** @description Séries não apagadas com done true. */
+            setsDone: number;
+            /** @description true: o aluno treinou numa versão que foi republicada depois. O treino vale. */
+            madeOnSupersededVersion: boolean;
+            /**
+             * Format: date-time
+             * @description Hora do servidor em que a sessão chegou.
+             */
+            receivedAt: string;
+        };
+        SessionPage: {
+            items: components["schemas"]["SessionListItem"][];
+            nextCursor: string | null;
+        };
+        SessionSet: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            weekItemId: string | null;
+            /** Format: uuid */
+            exerciseId: string;
+            exerciseName: string;
+            setNo: number;
+            loadKg: number | null;
+            reps: number | null;
+            rpe: number | null;
+            done: boolean;
+            /**
+             * Format: date-time
+             * @description Hora do aparelho.
+             */
+            performedAt: string;
+            /**
+             * Format: date-time
+             * @description Hora do servidor.
+             */
+            receivedAt: string;
+        };
+        SessionDetail: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            athleteId: string;
+            /** Format: uuid */
+            weekVersionId: string;
+            dayIndex: number;
+            /**
+             * Format: date-time
+             * @description Hora do aparelho.
+             */
+            startedAt: string;
+            /**
+             * Format: date-time
+             * @description Hora do aparelho.
+             */
+            finishedAt: string | null;
+            effortRpe: number | null;
+            /** @description Anotação do aluno. */
+            note: string | null;
+            madeOnSupersededVersion: boolean;
+            /**
+             * Format: date-time
+             * @description Hora do servidor em que a sessão chegou.
+             */
+            receivedAt: string;
+            sets: components["schemas"]["SessionSet"][];
+        };
+        PainAlertItem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            athleteId: string;
+            athleteName: string;
+            /** Format: uuid */
+            sessionId: string;
+            /** Format: uuid */
+            exerciseId: string;
+            exerciseName: string;
+            /**
+             * Format: date-time
+             * @description Hora do servidor em que o alerta foi gravado.
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Hora do servidor em que o treinador marcou como visto. Nulo enquanto não visto.
+             */
+            seenAt: string | null;
+            /** @description Anotação do aluno, só com a autorização health em vigor. */
+            note: string | null;
+        };
+        PainAlertPage: {
+            items: components["schemas"]["PainAlertItem"][];
+            nextCursor: string | null;
         };
     };
     responses: never;
@@ -6753,6 +7366,694 @@ export interface operations {
             };
             /** @description VALIDATION_FAILED (cabeçalho Idempotency-Key ausente ou fora do formato uuid) ou IDEMPOTENCY_KEY_REUSED (a chave já foi usada com outro corpo) */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    /** @description Segundos até poder tentar de novo. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getWeekPdf: {
+        parameters: {
+            query?: {
+                /** @description Passe 1 para receber o estado em JSON em vez do arquivo. Outro valor devolve 400. */
+                meta?: "1";
+            };
+            header?: never;
+            path: {
+                /** @description Identificador da versão da semana. */
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description sem meta, o arquivo PDF; com meta=1, o estado em JSON */
+            200: {
+                headers: {
+                    /** @description Só no arquivo. attachment; filename="<nome do artefato>". */
+                    "Content-Disposition"?: string;
+                    /** @description Só no arquivo. private, no-store. */
+                    "Cache-Control"?: string;
+                    /** @description Só no arquivo. SHA-256 dos bytes em hexadecimal, entre aspas. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "application/json": components["schemas"]["PdfMeta"];
+                };
+            };
+            /** @description VALIDATION_FAILED (versionId que não é uuid, ou meta com valor diferente de 1) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FORBIDDEN (o papel do usuário não pode usar esta rota) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description NOT_FOUND (versão inexistente, de outra equipe, de aluno sem vínculo ativo com o treinador, ou, para o aluno, que não é dele ou não está publicada; corpo igual em todos os casos) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description PDF_NOT_READY (sem arquivo para entregar agora; tente de novo depois de consultar meta=1) ou PDF_QA_FAILED (o PDF não passou na checagem de qualidade; só o treinador recebe este código) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    /** @description Segundos até poder tentar de novo. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    requestWeekPdf: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID novo por ação. Repetir a chave com o mesmo corpo devolve a resposta guardada por 24 horas. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description Identificador da versão da semana. */
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["EmptyBody"];
+            };
+        };
+        responses: {
+            /** @description pedido aceito; o trabalho de geração está na fila ou já estava */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestPdfResponse"];
+                };
+            };
+            /** @description VALIDATION_FAILED (versionId que não é uuid ou corpo com campo) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FORBIDDEN (o papel do usuário não pode usar esta rota) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description NOT_FOUND (versão inexistente, de outra equipe, de aluno sem vínculo ativo com o treinador, ou, para o aluno, que não é dele ou não está publicada; corpo igual em todos os casos) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description WEEK_NOT_PUBLISHED (a versão não é published; details traz o estado) ou IDEMPOTENCY_IN_PROGRESS (a mesma chave ainda está em execução) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description VALIDATION_FAILED (cabeçalho Idempotency-Key ausente ou fora do formato uuid) ou IDEMPOTENCY_KEY_REUSED (a chave já foi usada com outro corpo) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    /** @description Segundos até poder tentar de novo. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getOfflinePack: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description ETag do último pacote guardado, com as aspas. */
+                "If-None-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description pacote completo */
+            200: {
+                headers: {
+                    /** @description SHA-256 do pacote sem generatedAt, entre aspas. */
+                    ETag?: string;
+                    /** @description private, no-cache. */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfflinePack"];
+                };
+            };
+            /** @description o pacote não mudou; sem corpo */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FORBIDDEN (o papel do usuário não pode usar esta rota) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    /** @description Segundos até poder tentar de novo. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    postSyncBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SyncBatchRequest"];
+            };
+        };
+        responses: {
+            /** @description um item por operação, na ordem de seq */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncBatchResponse"];
+                };
+            };
+            /** @description VALIDATION_FAILED (corpo fora do formato: campo a mais, id que não é uuid, tipo errado ou seq negativo; nada foi aplicado) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FORBIDDEN (o papel do usuário não pode usar esta rota) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description BATCH_TOO_LARGE (mais de 100 operações ou corpo acima de 524288 bytes; nada foi aplicado; details traz qual limite estourou) */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description VALIDATION_FAILED (lote sem nenhuma operação) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED (mais de 30 lotes por minuto por usuário; retryAfterSec e o cabeçalho Retry-After dizem em quantos segundos tentar de novo; nada foi aplicado) */
+            429: {
+                headers: {
+                    /** @description Segundos até poder tentar de novo. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listAthleteSessions: {
+        parameters: {
+            query?: {
+                /** @description Primeiro dia (inclusive), ano-mês-dia, no fuso da equipe, comparado com o dia de startedAt. */
+                from?: string;
+                /** @description Último dia (inclusive), ano-mês-dia, no fuso da equipe. */
+                to?: string;
+                /** @description Valor de nextCursor da página anterior. */
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description UUID do aluno, ou "me" para o próprio aluno. Outro texto devolve 404. */
+                athleteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionPage"];
+                };
+            };
+            /** @description VALIDATION_FAILED (formato errado: data mal escrita, cursor ilegível, limit fora de 1 a 100) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FORBIDDEN (o papel do usuário não pode usar esta rota) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description NOT_FOUND (aluno inexistente, de outra equipe, de aluno sem vínculo ativo com o treinador ou, para o aluno, que não é dele; corpo igual em todos os casos) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description VALIDATION_FAILED (from depois de to) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    /** @description Segundos até poder tentar de novo. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identificador da sessão (o id que o aparelho gerou). */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionDetail"];
+                };
+            };
+            /** @description VALIDATION_FAILED (sessionId que não é uuid) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FORBIDDEN (o papel do usuário não pode usar esta rota) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description NOT_FOUND (sessão inexistente, de outra equipe, de aluno sem vínculo ativo com o treinador ou, para o aluno, que não é dele; corpo igual em todos os casos) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    /** @description Segundos até poder tentar de novo. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listPainAlerts: {
+        parameters: {
+            query?: {
+                /** @description Só aceita true. Ausente vale true. */
+                unseen?: "true";
+                /** @description Valor de nextCursor da página anterior. */
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PainAlertPage"];
+                };
+            };
+            /** @description VALIDATION_FAILED (unseen diferente de true, cursor ilegível ou limit fora de 1 a 100) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FORBIDDEN (o papel do usuário não pode usar esta rota) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    /** @description Segundos até poder tentar de novo. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    markPainAlertSeen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identificador do alerta de dor. */
+                alertId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description marcado como visto (ou já estava) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description VALIDATION_FAILED (alertId que não é uuid) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description CONSENT_REQUIRED (falta a autorização health do aluno na versão vigente do texto; o corpo não diz se há lesão) ou FORBIDDEN (papel ou vínculo não permitem) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description NOT_FOUND (alerta inexistente, de outra equipe ou de aluno sem vínculo ativo com o treinador; corpo igual em todos os casos) */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
