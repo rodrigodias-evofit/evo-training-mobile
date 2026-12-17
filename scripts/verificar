@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Porta de saída. Chame SEM `heavy` por fora: cada passo pesado já entra na fila.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mode="${1:---fast}"
+# Nesta máquina os navegadores do Playwright ficam no disco de dados.
+browsers=/Volumes/Dados/caches/ms-playwright
+if [ -z "${PLAYWRIGHT_BROWSERS_PATH:-}" ] && [ -d "$browsers" ]; then export PLAYWRIGHT_BROWSERS_PATH="$browsers"; fi
+run() { echo "== $*"; heavy "$@"; }
+CI=1 run yarn install --immutable
+run yarn eslint .
+run yarn typecheck
+node scripts/check-boundaries.mjs
+run yarn contract:check
+run yarn vitest run --maxWorkers=2
+run yarn export:android
+if [ "$mode" = "--full" ]; then
+  EXPO_PUBLIC_API_BASE_URL=http://127.0.0.1:4316 run yarn export:web
+  run yarn playwright test --workers=1
+  run yarn npm audit --severity critical
+  ../.squad/verificar-nomes.sh . | tail -1 | grep -q LIMPO
+fi
+echo "verificar $mode: ok"

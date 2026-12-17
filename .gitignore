@@ -1,0 +1,34 @@
+# dependências
+node_modules/
+.yarn/
+
+# Expo
+.expo/
+dist-*/
+expo-env.d.ts
+/ios
+/android
+
+# testes
+test-results/
+playwright-report/
+
+# segredos e chaves
+.env
+.env.*
+!.env.example
+*.jks
+*.p8
+*.p12
+*.key
+*.pem
+*.mobileprovision
+
+# outros
+*.tsbuildinfo
+.DS_Store
+npm-debug.*
+yarn-error.*
+
+# grafo local do código
+graphify-out/
