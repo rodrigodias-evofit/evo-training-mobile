@@ -1,11 +1,13 @@
-# Arquivo pronto, ainda desligado. Para ligar, mova para .github/workflows/ (falta a permissão `workflow`).
+# Os mesmos passos de scripts/verificar, sem a fila `heavy`, que só existe na máquina local.
 name: mobile
 on:
-  pull_request:
   push:
-    branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   verificar:
     runs-on: ubuntu-latest
