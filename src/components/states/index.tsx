@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { messages } from '@/core/i18n/messages.pt-BR';
-import { theme, TOUCH_TARGET } from '@/core/theme';
+import { theme } from '@/core/theme';
+import { Button } from '../button';
 
 interface StateProps {
   title: string;
@@ -16,11 +17,7 @@ function Box({ role, title, description, action, children }: StateProps & { role
       <Text role="heading" style={styles.title}>{title}</Text>
       {description ? <Text style={styles.description}>{description}</Text> : null}
       {children}
-      {action ? (
-        <Pressable role="button" accessibilityLabel={action.label} onPress={action.onPress} style={styles.button}>
-          <Text style={styles.buttonText}>{action.label}</Text>
-        </Pressable>
-      ) : null}
+      {action ? <View style={styles.action}><Button {...action} /></View> : null}
     </View>
   );
 }
@@ -59,9 +56,5 @@ const styles = StyleSheet.create({
   box: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: theme.background },
   title: { fontSize: 18, fontWeight: '600', color: theme.text, textAlign: 'center' },
   description: { marginTop: 8, fontSize: 14, color: theme.textMuted, textAlign: 'center' },
-  button: {
-    marginTop: 16, minHeight: TOUCH_TARGET, minWidth: TOUCH_TARGET, paddingHorizontal: 16, borderRadius: 4,
-    alignItems: 'center', justifyContent: 'center', backgroundColor: theme.accent,
-  },
-  buttonText: { color: theme.accentFg, fontSize: 16, fontWeight: '600' },
+  action: { marginTop: 16 },
 });

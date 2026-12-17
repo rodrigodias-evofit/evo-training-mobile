@@ -1,23 +1,26 @@
-import { useRef, useState, type ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
 import type { ApiClient } from '@/api/client';
 import type { components } from '@/api/schema';
-import { StateConsentNeeded, StateEmpty, StateError, StateForbidden, StateLoading, StateOffline } from '@/components/states';
+import { Button } from '@/components/button';
+import { Checkbox, Field, PrivateField } from '@/components/fields';
+import { Alert, FormPage, Paragraph, Section, SlowNotice, StatePage } from '@/components/page';
+import { call, limitedText, refusalOf, refusalText, SLOW_AFTER_MS, useSending, type LoadState } from '@/components/request';
+import { RequestState } from '@/components/request-state';
+import { StateEmpty } from '@/components/states';
 import type { AcceptResult, InviteAnswer } from '@/core/auth/auth-service';
+import { maskDate } from '@/core/i18n/input';
 import { messages } from '@/core/i18n/messages.pt-BR';
 import { theme } from '@/core/theme';
-import { isAdult, maskBirthDate, parseBirthDate } from './birth-date';
-import { call, failureOf, limitedText, passwordFits, refusalText, SLOW_AFTER_MS, useSending, type Failure } from './call';
-import { Alert, Checkbox, CodeField, Field, FormPage, LinkButton, Paragraph, SlowNotice, StatePage, SubmitButton } from './form';
+import { isAdult, parseBirthDate } from './birth-date';
 import { parseInvite } from './parse-invite';
+import { passwordFits } from './password';
 
 type Invite = components['schemas']['InviteInspectResponse'];
 type Document = components['schemas']['InviteDocument'];
 
 type Step =
   | { at: 'code' }
-  | { at: 'loading'; slow: boolean }
-  | { at: 'failed'; failure: Exclude<Failure, 'limited'> }
+  | { at: 'waiting'; state: Exclude<LoadState<never>, { status: 'ready' }> }
   | { at: 'web' } // convite de treinador ou de administrador (L-83)
   | { at: 'form'; invite: Invite }
   | { at: 'created' };
@@ -47,26 +50,26 @@ export function InviteScreen({ client, accept, onLogin }: InviteScreenProps) {
     const apply = (next: Step) => {
       if (id === request.current) setStep(next);
     };
-    apply({ at: 'loading', slow: false });
-    const timer = setTimeout(() => apply({ at: 'loading', slow: true }), SLOW_AFTER_MS);
+    apply({ at: 'waiting', state: { status: 'loading', slow: false } });
+    const timer = setTimeout(() => apply({ at: 'waiting', state: { status: 'loading', slow: true } }), SLOW_AFTER_MS);
     const answer = await inspect(code);
     clearTimeout(timer);
     if (id !== request.current) return;
 
     if (answer.ok) {
-      if (!isInvite(answer.data)) return apply({ at: 'failed', failure: 'error' });
+      if (!isInvite(answer.data)) return apply({ at: 'waiting', state: { status: 'failed', refusal: refusalOf(200, null, null) } });
       setText('');
       if (answer.data.roles.athlete) return apply({ at: 'form', invite: answer.data });
       setToken('');
       return apply({ at: 'web' });
     }
     const { refusal } = answer;
-    const failure = failureOf(refusal);
-    if (failure === 'limited' || refusal.status === 410 || refusal.status === 400) {
-      setCodeError(failure === 'limited' ? limitedText(refusal.retryAfterSec) : refusal.status === 410 ? messages.invite.expired : messages.invite.codeInvalid);
+    const limited = refusal.failure === 'limited';
+    if (limited || refusal.status === 410 || refusal.status === 400) {
+      setCodeError(limited ? limitedText(refusal.retryAfterSec) : refusal.status === 410 ? messages.invite.expired : messages.invite.codeInvalid);
       return apply({ at: 'code' });
     }
-    apply({ at: 'failed', failure });
+    apply({ at: 'waiting', state: { status: 'failed', refusal } });
   }
 
   function submitCode() {
@@ -85,14 +88,16 @@ export function InviteScreen({ client, accept, onLogin }: InviteScreenProps) {
     return true;
   }
 
-  const login = <LinkButton label={messages.account.backToLogin} onPress={onLogin} />;
+  const login = <Button variant="link" label={messages.account.backToLogin} onPress={onLogin} />;
   const retry = () => void open(token);
 
   switch (step.at) {
-    case 'loading':
-      return <StatePage footer={login}><StateLoading slow={step.slow} onRetry={retry} /></StatePage>;
-    case 'failed':
-      return <FailedState failure={step.failure} onRetry={retry} footer={login} />;
+    case 'waiting':
+      return (
+        <StatePage footer={login}>
+          <RequestState state={step.state} offlineHelp={messages.invite.offline} onRetry={retry} onConsent={retry} />
+        </StatePage>
+      );
     case 'web':
       return <StatePage footer={login}><StateEmpty title={messages.invite.webTitle} description={messages.invite.webHelp} /></StatePage>;
     case 'created':
@@ -123,28 +128,11 @@ export function InviteScreen({ client, accept, onLogin }: InviteScreenProps) {
       return (
         <FormPage title={messages.invite.title}>
           <Paragraph>{messages.invite.intro}</Paragraph>
-          <CodeField label={messages.invite.code} value={text} onChangeText={setText} onSubmitEditing={submitCode} error={codeError} />
-          <SubmitButton label={messages.invite.submitCode} onPress={submitCode} />
+          <PrivateField label={messages.invite.code} value={text} onChangeText={setText} onSubmitEditing={submitCode} error={codeError} />
+          <Button label={messages.invite.submitCode} onPress={submitCode} />
           {login}
         </FormPage>
       );
-  }
-}
-
-function FailedState({ failure, onRetry, footer }: { failure: Exclude<Failure, 'limited'>; onRetry: () => void; footer: ReactNode }) {
-  switch (failure) {
-    case 'offline':
-      return (
-        <StatePage footer={<><SubmitButton label={messages.state.retry} onPress={onRetry} />{footer}</>}>
-          <StateOffline keepsWorking={messages.invite.offline} />
-        </StatePage>
-      );
-    case 'forbidden':
-      return <StatePage footer={footer}><StateForbidden /></StatePage>;
-    case 'consent':
-      return <StatePage footer={footer}><StateConsentNeeded {...messages.consentTerms} onGo={onRetry} /></StatePage>;
-    default:
-      return <StatePage footer={footer}><StateError onRetry={onRetry} /></StatePage>;
   }
 }
 
@@ -201,7 +189,7 @@ function AnswerForm({ invite, accept, refreshDocuments, onCreated, onLogin }: An
         autoComplete="new-password" secureTextEntry error={errors.password}
       />
       <Field
-        label={messages.invite.birthDate} value={birthText} onChangeText={(value) => setBirthText(maskBirthDate(value))}
+        label={messages.invite.birthDate} value={birthText} onChangeText={(value) => setBirthText(maskDate(value))}
         placeholder={messages.invite.birthDateFormat} placeholderTextColor={theme.textMuted} help={messages.invite.birthDateFormat}
         keyboardType="number-pad" autoComplete="birthdate-full" error={errors.birthDate}
       />
@@ -210,21 +198,20 @@ function AnswerForm({ invite, accept, refreshDocuments, onCreated, onLogin }: An
         const title = messages.terms.docTitle[docKind];
         const on = checked.includes(docKind);
         return (
-          <View key={`${docKind}-${version}`} style={styles.document}>
-            <Text role="heading" style={styles.docTitle}>{title}</Text>
+          <Section key={`${docKind}-${version}`} title={title}>
             <Paragraph>{bodyPt}</Paragraph>
             <Checkbox
               label={`${messages.terms.accept}: ${title}`} text={messages.terms.accept} checked={on}
               onToggle={() => setChecked(on ? checked.filter((kind) => kind !== docKind) : [...checked, docKind])}
             />
-          </View>
+          </Section>
         );
       })}
       <Alert>{errors.documents ?? null}</Alert>
       <Alert>{errors.form ?? null}</Alert>
       <SlowNotice slow={slow} />
-      <SubmitButton label={messages.invite.submit} busyLabel={messages.invite.submitting} busy={sending} onPress={() => void run(submit)} />
-      <LinkButton label={messages.account.backToLogin} busy={sending} onPress={onLogin} />
+      <Button label={messages.invite.submit} busyLabel={messages.invite.submitting} busy={sending} onPress={() => void run(submit)} />
+      <Button variant="link" label={messages.account.backToLogin} busy={sending} onPress={onLogin} />
     </FormPage>
   );
 }
@@ -242,11 +229,6 @@ function errorsOf(result: Exclude<AcceptResult, { ok: true } | { reason: 'create
     case 'TOKEN_INVALID':
       return { form: messages.invite.expiredOnSubmit };
     default:
-      return { form: refusalText({ ...result, offline: false }, messages.invite.offline) };
+      return { form: refusalText(refusalOf(result.status, result.code, result.retryAfterSec), messages.invite.offline) };
   }
 }
-
-const styles = StyleSheet.create({
-  document: { marginTop: 24 },
-  docTitle: { fontSize: 18, fontWeight: '600', color: theme.text },
-});

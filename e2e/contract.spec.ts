@@ -10,9 +10,10 @@ interface Schema {
   required?: string[];
   properties?: Record<string, Schema>;
   items?: Schema;
+  prefixItems?: Schema[];
 }
 interface Contract {
-  paths: Record<string, Record<string, { responses: Record<string, { content?: Record<string, { schema: Schema }> }> }>>;
+  paths: Record<string, Record<string, { responses: Record<string, { content?: Record<string, { schema: Schema }>; 'x-details-item'?: Schema }> }>>;
   components: { schemas: Record<string, Schema> };
 }
 
@@ -21,6 +22,7 @@ const contract = JSON.parse(readFileSync('contract/openapi.json', 'utf8')) as Co
 const FORMATS: Record<string, RegExp> = {
   uuid: /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/,
   'date-time': /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/,
+  date: /^\d{4}-\d\d-\d\d$/,
 };
 
 const typeOf = (value: unknown) =>
@@ -30,10 +32,13 @@ const typeOf = (value: unknown) =>
 function differences(schema: Schema, value: unknown, at = '$'): string[] {
   if (schema.$ref) return differences(contract.components.schemas[schema.$ref.split('/').pop()!]!, value, at);
   if ('const' in schema && schema.const !== value) return [`${at}: ${JSON.stringify(value)}`];
+  const types = schema.type ? [schema.type].flat() : [];
+  // O contrato escreve o campo que aceita nulo como `type: [x, 'null']`, e não repete o nulo em `enum`.
+  if (value === null && types.includes('null')) return [];
   if (schema.enum && !schema.enum.includes(value)) return [`${at}: ${JSON.stringify(value)} fora da lista`];
-  if (schema.type && ![schema.type].flat().includes(typeOf(value))) return [`${at}: tipo ${typeOf(value)}`];
+  if (types.length > 0 && !types.includes(typeOf(value)) && !(types.includes('number') && typeOf(value) === 'integer')) return [`${at}: tipo ${typeOf(value)}`];
   if (schema.format && typeof value === 'string' && !FORMATS[schema.format]?.test(value)) return [`${at}: formato ${schema.format}`];
-  if (Array.isArray(value)) return value.flatMap((item, i) => differences(schema.items ?? {}, item, `${at}[${i}]`));
+  if (Array.isArray(value)) return value.flatMap((item, i) => differences(schema.prefixItems?.[i] ?? schema.items ?? {}, item, `${at}[${i}]`));
   if (typeOf(value) !== 'object' || !schema.properties) return [];
   const fields = value as Record<string, unknown>;
   return [
@@ -62,6 +67,11 @@ function caller(request: APIRequestContext, getToken = () => '') {
     }
     const body = await response.json();
     expect(differences(schema, body), name).toEqual([]);
+    const details = declared?.['x-details-item'];
+    if (details && body.error.code !== 'VALIDATION_FAILED') {
+      expect(body.error.details, name).toHaveLength(1);
+      expect(differences(details, body.error.details[0]), name).toEqual([]);
+    }
     return body;
   };
 }
@@ -147,6 +157,86 @@ test('convite e redefinição de senha respondem no formato exato do contrato', 
   await call('POST', confirm, 410, change);
   await call('POST', '/v1/auth/login', 401, { email: 'aluno@exemplo.test', password: 'senha-de-teste-10', client: 'mobile' });
   await call('POST', '/v1/auth/login', 200, { email: 'aluno@exemplo.test', password: change.newPassword, client: 'mobile' });
+});
+
+test('autorizações, ficha, marcas e lesões respondem no formato exato do contrato', async ({ request }) => {
+  await request.post(`${API}/__reset`);
+  let token = '';
+  const call = caller(request, () => token);
+  const consents = '/v1/athletes/me/consents';
+  await call('GET', consents, 401);
+  ({ token } = await call('POST', '/v1/auth/login', 200, { email: 'aluno@exemplo.test', password: 'senha-de-teste-10', client: 'mobile' }));
+
+  expect((await call('GET', '/v1/consents/texts', 200)).texts).toHaveLength(6);
+  expect(await call('GET', '/v1/features', 200)).toEqual({ realPhotoAi: false, bodyFatEstimate: false });
+  const states = (await call('GET', consents, 200)).consents as { kind: string; state: string }[];
+  expect(states.map(({ kind }) => kind)).toEqual(['health', 'health_diary', 'meal_ai', 'album', 'album_coach', 'bodyfat']);
+  expect(states.every(({ state }) => state === 'never')).toBe(true);
+
+  // Lesão sem a autorização: a leitura vem vazia, e a escrita é recusada.
+  const injuries = '/v1/athletes/me/injuries';
+  const list = '/v1/athletes/{athleteId}/injuries';
+  const one = `${list}/{injuryId}`;
+  const injury = { region: 'shoulder', startedOn: '2026-12-01', note: 'Nota de teste' };
+  expect(await call('GET', injuries, 200, undefined, list)).toEqual({ injuries: [], hiddenByConsent: true });
+  expect((await call('POST', injuries, 403, injury, list)).error.code).toBe('CONSENT_REQUIRED');
+
+  const health = { kind: 'health', textVersion: 1, decision: 'granted' };
+  await call('POST', consents, 400, { kind: 'health' });
+  expect((await call('POST', consents, 409, { ...health, textVersion: 2 })).error.code).toBe('CONSENT_TEXT_STALE');
+  expect((await call('POST', consents, 422, { ...health, decision: 'revoked' })).error.code).toBe('CONSENT_TRANSITION_INVALID');
+  expect((await call('POST', consents, 422, { ...health, eraseData: true })).error.code).toBe('VALIDATION_FAILED');
+  expect((await call('POST', consents, 403, { ...health, kind: 'bodyfat' })).error.code).toBe('FEATURE_DISABLED');
+  expect((await call('POST', consents, 200, health)).state).toBe('granted');
+
+  const created = await call('POST', injuries, 201, injury, list);
+  await call('POST', injuries, 409, injury, list);
+  await call('POST', injuries, 400, { startedOn: '2026-12-01' }, list);
+  await call('POST', injuries, 422, { ...injury, region: 'knee', startedOn: '2099-01-01' }, list);
+  expect(await call('GET', injuries, 200, undefined, list)).toEqual({ injuries: [created], hiddenByConsent: false });
+  const path = `${injuries}/${created.id}`;
+  await call('PATCH', path, 400, {}, one);
+  await call('PATCH', `${injuries}/00000000-0000-7000-8000-0000000000ff`, 404, { status: 'closed' }, one);
+  expect((await call('PATCH', path, 200, { status: 'closed' }, one)).status).toBe('closed');
+  await call('PATCH', path, 422, { status: 'closed' }, one);
+
+  // Texto novo: a concessão antiga deixa de valer até o novo aceite. Depois, revogar com apagamento leva as lesões.
+  await request.post(`${API}/__new-health-text`);
+  expect((await call('GET', consents, 200)).consents[0]).toMatchObject({ state: 'granted', stale: true, currentTextVersion: 2 });
+  await call('PATCH', path, 403, { status: 'closed' }, one);
+  await call('POST', consents, 200, { ...health, textVersion: 2 });
+  expect((await call('GET', injuries, 200, undefined, list)).injuries).toHaveLength(1);
+  await call('POST', consents, 200, { kind: 'health', textVersion: 2, decision: 'revoked', eraseData: true });
+  await call('POST', consents, 200, { ...health, textVersion: 2 });
+  expect((await call('GET', injuries, 200, undefined, list)).injuries).toEqual([]);
+
+  const profile = '/v1/athletes/{athleteId}/profile';
+  expect((await call('GET', '/v1/athletes/me/profile', 200, undefined, profile)).showOnBoard).toBe(false);
+  await call('PUT', '/v1/athletes/me/preferences', 400, { showOnBoard: 'sim' });
+  await call('PUT', '/v1/athletes/me/preferences', 204, { showOnBoard: true });
+  expect((await call('GET', '/v1/athletes/me/profile', 200, undefined, profile)).showOnBoard).toBe(true);
+
+  await call('GET', '/v1/catalog/meta', 200);
+  const exercises = '/v1/catalog/exercises';
+  const found = (await call('GET', `${exercises}?kind=strength&limit=20`, 200, undefined, exercises)).items as { id: string; namePt: string }[];
+  expect(found.map(({ namePt }) => namePt)).toEqual(['Agachamento', 'Supino']);
+
+  const marks = '/v1/athletes/me/marks';
+  const all = '/v1/athletes/{athleteId}/marks';
+  const put = `${all}/{exerciseId}`;
+  const mark = { oneRmKg: 100, measuredOn: '2026-12-01', source: 'tested' };
+  const url = `${marks}/${found[0]!.id}`;
+  for (const oneRmKg of [0, 1000, 80.555]) await call('PUT', url, 400, { ...mark, oneRmKg }, put);
+  await call('PUT', url, 422, { ...mark, measuredOn: '2099-01-01' }, put);
+  for (const [id, reason] of [['0203', 'not_strength'], ['0204', 'archived'], ['02ff', 'not_found']]) {
+    expect((await call('PUT', `${marks}/00000000-0000-7000-8000-00000000${id}`, 422, mark, put)).error.details).toEqual([{ reason }]);
+  }
+  expect((await call('PUT', url, 409, { ...mark, oneRmKg: 300.01 }, put)).error.details).toEqual([{ oneRmKg: 300.01, previousKg: null }]);
+  await call('PUT', url, 200, mark, put);
+  await call('PUT', url, 200, { ...mark, oneRmKg: 130, measuredOn: '2026-12-02' }, put);
+  await call('PUT', url, 409, { ...mark, oneRmKg: 169.01, measuredOn: '2026-12-03' }, put);
+  await call('PUT', url, 200, { ...mark, oneRmKg: 169.01, measuredOn: '2026-12-03', confirmUnusual: true }, put);
+  expect((await call('GET', marks, 200, undefined, all)).marks).toMatchObject([{ exerciseNamePt: 'Agachamento', oneRmKg: 169.01, measuredOn: '2026-12-03' }]);
 });
 
 test('a conferência acusa campo a menos, campo a mais, tipo e formato errados', () => {

@@ -1,7 +1,9 @@
 import { useState } from 'react';
+import { Button } from '@/components/button';
+import { Field } from '@/components/fields';
+import { Alert, FormPage, Notice } from '@/components/page';
 import type { LoginResult } from '@/core/auth/auth-service';
 import { messages } from '@/core/i18n/messages.pt-BR';
-import { Alert, Field, FormPage, LinkButton, Notice, SubmitButton } from './form';
 
 interface LoginScreenProps {
   login: (email: string, password: string) => Promise<LoginResult>;
@@ -43,9 +45,9 @@ export function LoginScreen({ login, sessionEnded = false, onForgot, onInvite }:
         autoComplete="current-password" secureTextEntry
       />
       <Alert>{error}</Alert>
-      <SubmitButton label={messages.login.submit} busyLabel={messages.login.submitting} busy={sending} onPress={submit} />
-      <LinkButton label={messages.login.forgot} onPress={onForgot} />
-      <LinkButton label={messages.login.haveInvite} onPress={onInvite} />
+      <Button label={messages.login.submit} busyLabel={messages.login.submitting} busy={sending} onPress={submit} />
+      <Button variant="link" label={messages.login.forgot} onPress={onForgot} />
+      <Button variant="link" label={messages.login.haveInvite} onPress={onInvite} />
     </FormPage>
   );
 }

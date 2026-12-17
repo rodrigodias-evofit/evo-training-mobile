@@ -10,6 +10,11 @@ export default function ProfileLayout() {
     <Stack>
       <Stack.Screen name="index" options={{ title: messages.profile.title }} />
       <Stack.Screen name="aparelhos" options={{ title: messages.devices.title }} />
+      <Stack.Screen name="autorizacoes/index" options={{ title: messages.consents.title }} />
+      <Stack.Screen name="autorizacoes/[kind]" options={{ title: messages.consents.title }} />
+      <Stack.Screen name="ficha/index" options={{ title: messages.sheet.title }} />
+      <Stack.Screen name="ficha/lesoes" options={{ title: messages.injuries.title }} />
+      <Stack.Screen name="ficha/marcas" options={{ title: messages.marks.title }} />
     </Stack>
   );
 }

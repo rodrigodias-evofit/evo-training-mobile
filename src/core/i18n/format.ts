@@ -9,3 +9,8 @@ export const formatTime = (d: Date | string) =>
 
 export const formatDecimal = (n: number, digits = 1) =>
   new Intl.NumberFormat('pt-BR', { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(n);
+
+/** Data sem hora do contrato (`AAAA-MM-DD`). Ela não passa por `Date`, que mudaria o dia no fuso de Brasília. */
+export const formatDay = (iso: string) => iso.split('-').reverse().join('/');
+
+export const formatKg = (n: number) => `${new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2, useGrouping: false }).format(n)} kg`;

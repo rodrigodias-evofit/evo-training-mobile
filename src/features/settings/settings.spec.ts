@@ -4,11 +4,11 @@ import { createElement, type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApiClient, type ApiClient } from '@/api/client';
 import type { components } from '@/api/schema';
+import { SLOW_AFTER_MS } from '@/components/request';
 import { messages } from '@/core/i18n/messages.pt-BR';
 import { server } from '@/test/setup';
 import { DevicesScreen } from './devices-screen';
 import { ProfileScreen } from './profile-screen';
-import { SLOW_AFTER_MS } from './request';
 import { TermsScreen } from './terms-screen';
 
 const API = 'http://api.test';

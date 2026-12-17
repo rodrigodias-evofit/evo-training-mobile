@@ -35,6 +35,7 @@ O Vitest tem duas partes, em `vitest.config.ts`:
 | Pasta | Conteúdo |
 |---|---|
 | `app/` | rotas do `expo-router`; cada rota só liga as peças |
+| `src/components/` | peças comuns: botão, campos, página, pedido à API e os seis estados de tela |
 | `src/features/<área>/` | telas; uma área só importa o `index.ts` de outra |
 | `src/core/auth/` | `TokenVault`, o único lugar do token |
 | `src/core/db/` | `LocalStore`, o banco local com um arquivo por usuário |

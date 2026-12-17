@@ -5,10 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApiClient, type ApiClient } from '@/api/client';
 import type { components } from '@/api/schema';
 import type { AcceptResult, InviteAnswer } from '@/core/auth/auth-service';
+import { SLOW_AFTER_MS } from '@/components/request';
+import { maskDate } from '@/core/i18n/input';
 import { messages } from '@/core/i18n/messages.pt-BR';
 import { server } from '@/test/setup';
-import { isAdult, maskBirthDate, parseBirthDate } from './birth-date';
-import { SLOW_AFTER_MS } from './call';
+import { isAdult, parseBirthDate } from './birth-date';
 import { InviteScreen } from './invite-screen';
 import { parseInvite, parseReset } from './parse-invite';
 import { ResetConfirmScreen, ResetRequestScreen } from './reset-screens';
@@ -98,7 +99,7 @@ describe('data de nascimento', () => {
   const now = new Date('2026-12-18T02:59:00.000Z');
 
   it('põe as barras enquanto a pessoa digita, e apagar funciona', () => {
-    expect(['2', '20', '200', '2005', '20051', '20051990', '20/05/1990', '20/05/19901', '20/', 'abc'].map(maskBirthDate))
+    expect(['2', '20', '200', '2005', '20051', '20051990', '20/05/1990', '20/05/19901', '20/', 'abc'].map(maskDate))
       .toEqual(['2', '20', '20/0', '20/05', '20/05/1', '20/05/1990', '20/05/1990', '20/05/1990', '20', '']);
   });
 

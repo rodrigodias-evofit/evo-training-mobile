@@ -1,0 +1,88 @@
+import { useCallback, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import type { ApiClient } from '@/api/client';
+import { Toggle } from '@/components/fields';
+import { Alert, LinkRow, Page, Paragraph } from '@/components/page';
+import { call, refusalText, useLoad, useSending } from '@/components/request';
+import { RequestState } from '@/components/request-state';
+import { StateEmpty } from '@/components/states';
+import { messages } from '@/core/i18n/messages.pt-BR';
+import { theme } from '@/core/theme';
+
+interface SheetScreenProps {
+  client: ApiClient;
+  onInjuries: () => void;
+  onMarks: () => void;
+  /** Lê o usuário de novo. Com termo pendente, o aplicativo leva à tela de termos. */
+  onConsent: () => void;
+}
+
+/** A ficha é do treinador: aqui o aluno só lê. A única escolha dele é aparecer no quadro. */
+export function SheetScreen({ client, onInjuries, onMarks, onConsent }: SheetScreenProps) {
+  const load = useCallback(async () => {
+    const [profile, meta] = await Promise.all([
+      call(client.GET('/v1/athletes/{athleteId}/profile', { params: { path: { athleteId: 'me' } } }), 200), call(client.GET('/v1/catalog/meta'), 200),
+    ]);
+    if (!profile.ok) return profile;
+    return meta.ok ? { ok: true as const, data: { profile: profile.data, equipment: meta.data.equipment } } : meta;
+  }, [client]);
+  const { state, reload, setData } = useLoad(load);
+  const { sending, run } = useSending();
+  /** Posição da chave enquanto a API não responde. */
+  const [wanted, setWanted] = useState<boolean | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  if (state.status !== 'ready') {
+    return <RequestState state={state} offlineHelp={messages.sheet.offline} onRetry={reload} onConsent={onConsent} />;
+  }
+  const { profile, equipment } = state.data;
+  const { goal, level, daysPerWeek, minutesPerSession } = profile;
+  const nameOf = (code: string) => equipment.find((item) => item.code === code)?.namePt ?? code;
+  const empty = !goal && !level && !daysPerWeek && !minutesPerSession && profile.equipment.length === 0;
+
+  const toggleBoard = () => run(async () => {
+    const showOnBoard = !profile.showOnBoard;
+    setError(null);
+    setWanted(showOnBoard);
+    const answer = await call(client.PUT('/v1/athletes/me/preferences', { body: { showOnBoard } }), 204);
+    if (answer.ok) setData({ equipment, profile: { ...profile, showOnBoard } });
+    else setError(refusalText(answer.refusal, messages.sheet.boardNotSaved));
+    setWanted(null);
+  });
+
+  return (
+    <Page>
+      {empty ? <StateEmpty title={messages.sheet.empty} description={messages.sheet.askCoach} /> : (
+        <>
+          <Row label={messages.sheet.goal} value={goal && messages.sheet.goals[goal]} />
+          <Row label={messages.sheet.level} value={level && messages.sheet.levels[level]} />
+          <Row label={messages.sheet.days} value={daysPerWeek} />
+          <Row label={messages.sheet.minutes} value={minutesPerSession} />
+          <Row label={messages.sheet.equipment} value={profile.bodyweightOnly ? messages.sheet.bodyweightOnly : profile.equipment.map(nameOf).join(', ')} />
+          <Paragraph>{messages.sheet.askCoach}</Paragraph>
+        </>
+      )}
+      <Toggle
+        label={messages.sheet.board} states={messages.sheet.boardStates} on={wanted ?? profile.showOnBoard} busy={sending}
+        onToggle={() => void toggleBoard()}
+      />
+      <Alert>{error}</Alert>
+      <View>
+        <LinkRow label={messages.sheet.injuries} onPress={onInjuries} />
+        <LinkRow label={messages.sheet.marks} onPress={onMarks} />
+      </View>
+    </Page>
+  );
+}
+
+const Row = ({ label, value }: { label: string; value: string | number | null }) => (
+  <View>
+    <Text style={styles.label}>{label}</Text>
+    <Text style={styles.value}>{value ?? messages.sheet.unset}</Text>
+  </View>
+);
+
+const styles = StyleSheet.create({
+  label: { fontSize: 14, color: theme.textMuted },
+  value: { fontSize: 16, color: theme.text },
+});

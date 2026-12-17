@@ -9,4 +9,6 @@ export interface ProfileMenuItem {
 /** Cada história acrescenta a sua linha no fim. */
 export const profileMenuItems: ProfileMenuItem[] = [
   { id: 'aparelhos', label: messages.profile.devices, href: '/perfil/aparelhos' },
+  { id: 'consents', label: messages.profile.consents, href: '/perfil/autorizacoes' },
+  { id: 'sheet', label: messages.profile.sheet, href: '/perfil/ficha' },
 ];

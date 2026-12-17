@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import type { ApiClient } from '@/api/client';
+import { Button } from '@/components/button';
+import { Field, PrivateField } from '@/components/fields';
+import { Alert, FormPage, Notice, Paragraph, SlowNotice } from '@/components/page';
+import { call, refusalText, useSending } from '@/components/request';
 import { StateEmpty } from '@/components/states';
 import { messages } from '@/core/i18n/messages.pt-BR';
-import { call, passwordFits, refusalText, useSending } from './call';
-import { Alert, CodeField, Field, FormPage, LinkButton, Notice, Paragraph, SlowNotice, SubmitButton } from './form';
 import { parseReset } from './parse-invite';
+import { passwordFits } from './password';
 
 interface RequestProps {
   client: ApiClient;
@@ -37,9 +40,9 @@ export function ResetRequestScreen({ client, onHaveCode, onLogin }: RequestProps
       />
       {sent ? <Notice>{`${messages.reset.sent} ${messages.reset.sentHelp}`}</Notice> : null}
       <SlowNotice slow={slow} />
-      <SubmitButton label={messages.reset.submit} busyLabel={messages.reset.submitting} busy={sending} onPress={() => void run(submit)} />
-      <LinkButton label={messages.reset.haveCode} onPress={onHaveCode} />
-      <LinkButton label={messages.account.backToLogin} onPress={onLogin} />
+      <Button label={messages.reset.submit} busyLabel={messages.reset.submitting} busy={sending} onPress={() => void run(submit)} />
+      <Button variant="link" label={messages.reset.haveCode} onPress={onHaveCode} />
+      <Button variant="link" label={messages.account.backToLogin} onPress={onLogin} />
     </FormPage>
   );
 }
@@ -81,16 +84,16 @@ export function ResetConfirmScreen({ client, onAskAgain, onLogin }: ConfirmProps
   return (
     <FormPage title={messages.reset.confirmTitle}>
       <Paragraph>{messages.reset.confirmIntro}</Paragraph>
-      <CodeField label={messages.reset.code} value={text} onChangeText={setText} error={errors.code} />
+      <PrivateField label={messages.reset.code} value={text} onChangeText={setText} error={errors.code} />
       <Field
         label={messages.account.newPassword} help={messages.account.passwordHelp} value={password} onChangeText={setPassword}
         autoComplete="new-password" secureTextEntry error={errors.password}
       />
       <Alert>{errors.form ?? null}</Alert>
       <SlowNotice slow={slow} />
-      <SubmitButton label={messages.reset.confirmSubmit} busyLabel={messages.reset.confirmSubmitting} busy={sending} onPress={() => void run(submit)} />
-      <LinkButton label={messages.reset.askAgain} busy={sending} onPress={onAskAgain} />
-      <LinkButton label={messages.account.backToLogin} busy={sending} onPress={onLogin} />
+      <Button label={messages.reset.confirmSubmit} busyLabel={messages.reset.confirmSubmitting} busy={sending} onPress={() => void run(submit)} />
+      <Button variant="link" label={messages.reset.askAgain} busy={sending} onPress={onAskAgain} />
+      <Button variant="link" label={messages.account.backToLogin} busy={sending} onPress={onLogin} />
     </FormPage>
   );
 }
