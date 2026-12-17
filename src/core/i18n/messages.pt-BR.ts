@@ -1,5 +1,6 @@
 // Todo texto visível do aplicativo mora aqui.
 const minutes = (n: number) => (n === 1 ? '1 minuto' : `${n} minutos`);
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export const messages = {
   app: { name: 'Evo-Training' },
@@ -78,7 +79,7 @@ export const messages = {
     doneTitle: 'A senha foi trocada.',
     doneHelp: 'As sessões abertas foram encerradas. Entre com a nova senha.',
   },
-  tabs: { today: 'Hoje', profile: 'Perfil' },
+  tabs: { today: 'Hoje', week: 'Semana', profile: 'Perfil' },
   today: {
     emptyTitle: 'Nenhuma semana publicada.',
     emptyHelp: 'Seu treinador ainda não aprovou a semana.',
@@ -285,5 +286,82 @@ export const messages = {
     consentNeeded: (what: string) => `Para continuar, ative a autorização: ${what}.`,
     consentGo: 'Ver autorização',
     empty: 'Nada por aqui ainda.',
+  },
+  // Semana publicada do aluno (HIST-ET-015). "Dia N" é o mesmo nome que a API usa no resumo de mudanças.
+  week: {
+    offline: 'A semana ainda não foi baixada neste aparelho. A primeira leitura precisa de internet.',
+    outdated: {
+      updating: 'Atualizando a semana…',
+      offline: 'Você está sem internet. O treino continua. O vídeo precisa de internet.',
+      error: 'Não foi possível atualizar a semana.',
+    },
+    readOn: (date: string) => `A tela mostra a leitura feita em ${date}. Se o dia mudou, o selo "Hoje" muda na próxima leitura.`,
+    reload: 'Ler de novo',
+    republished: 'Seu treinador republicou a semana. Confira as mudanças.',
+    republishedRead: 'Li as mudanças',
+    weekOf: (date: string) => `Semana de ${date}`,
+    nextWeekOf: (date: string) => `Próxima semana, a partir de ${date}`,
+    intent: (name: string) => `Objetivo da semana: ${name}`,
+    // Em readaptação, o texto é o da decisão L-51. A tela do aluno nunca mostra o código nem o motivo.
+    intents: {
+      progredir: 'Progredir', segurar: 'Segurar', renovar: 'Renovar', progredir_carga_volume: 'Progredir carga e volume',
+      pico: 'Pico', deload: 'Deload (descarga)', readaptacao: 'Retorno gradual',
+    },
+    over: 'A semana publicada já terminou.',
+    noNext: 'Seu treinador ainda não publicou a próxima semana.',
+    restToday: 'Hoje não há treino na sua semana.',
+    beforeStart: 'A sua semana ainda não começou.',
+    nextWorkout: 'Próximo treino',
+    todayBadge: 'Hoje',
+    day: (n: number) => `Dia ${n}`,
+    dayOn: (n: number, weekday: string, date: string) => `Dia ${n}: ${weekday}, ${date}`,
+    dayTitle: 'Treino do dia',
+    noWorkout: 'Sem treino neste dia.',
+    openDay: (n: number) => `Abrir o dia ${n}`,
+    openNextDay: (n: number) => `Abrir o dia ${n} da próxima semana`,
+    part: (n: number) => `Parte ${n}`,
+    kinds: {
+      warmup: 'Aquecimento', core: 'Core', skill: 'Técnica', strength: 'Força', metcon: 'Condicionamento',
+      accessory: 'Acessório', cooldown: 'Volta à calma', recovery: 'Recuperação',
+    },
+    sets: (n: number) => count(n, 'série', 'séries'),
+    setsOf: (sets: string, amount: string) => `${sets} de ${amount}`,
+    reps: (n: number) => count(n, 'repetição', 'repetições'),
+    calories: (n: number) => count(n, 'caloria', 'calorias'),
+    and: ' e ',
+    perSide: 'por lado',
+    perSideOnly: 'Faça dos dois lados.',
+    load: (text: string) => `Carga: ${text}`,
+    loadUnset: 'Carga sem valor. Combine a carga com o seu treinador.',
+    percent: (pct: string) => `Carga: ${pct}% do seu 1RM.`,
+    percentMark: (kg: string) => `A sua marca de 1RM neste exercício é ${kg}.`,
+    percentNoMark: 'Você ainda não tem marca de 1RM neste exercício. Combine a carga com o seu treinador.',
+    percentUnknown: 'Se você ainda não tem marca de 1RM neste exercício, combine a carga com o seu treinador.',
+    oneRm: '1RM é o maior peso que você levanta uma vez.',
+    rpe: (value: string) => `Esforço: ${value} de 10 (RPE ${value}).`,
+    note: (text: string) => `Nota do treinador: ${text}`,
+    video: 'Ver vídeo',
+    videoLabel: (name: string) => `Ver vídeo de ${name}. Abre fora do aplicativo.`,
+    videoOffline: 'O vídeo precisa de internet',
+    videoOfflineLabel: (name: string) => `O vídeo precisa de internet: ${name}`,
+    videoFailed: 'O vídeo não abriu. Tente de novo.',
+    formats: {
+      amrap: { name: 'AMRAP', full: (n: number) => `AMRAP ${n}`, help: (n: number) => `Faça o máximo de rodadas em ${minutes(n)}.` },
+      emom: { name: 'EMOM', full: (n: number) => `EMOM ${n}`, help: (n: number) => `Comece no início de cada minuto, por ${minutes(n)}.` },
+      for_time: { name: 'For Time', help: 'Conclua tudo no menor tempo.' },
+      ladder_21_15_9: { name: '21-15-9 · For Time', help: 'Faça 21, depois 15 e depois 9 repetições de cada exercício, no menor tempo.' },
+      chipper: { name: 'Chipper · For Time', help: 'Faça os exercícios na ordem, um depois do outro, no menor tempo.' },
+      n_rounds: { name: 'Rounds · For Time', full: (n: number) => `${n} Rounds · For Time`, help: (n: number) => `Faça ${count(n, 'rodada', 'rodadas')} no menor tempo.` },
+      death_by: {
+        name: 'EMOM ascendente', full: (n: number) => `EMOM ascendente · +${n} por minuto`,
+        help: (n: number) => `A cada minuto, faça ${count(n, 'repetição', 'repetições')} a mais que no minuto anterior.`,
+      },
+      intervals: {
+        name: 'Intervalos', full: (every: number, times: number) => `A cada ${every} min × ${times}`,
+        help: (every: number, times: number) => `Comece uma rodada a cada ${minutes(every)}, ${count(times, 'vez', 'vezes')}.`,
+      },
+      tabata: { name: 'Tabata · 8 rounds · 20s/10s', help: 'Faça 8 rodadas de 20 segundos, com 10 segundos de descanso entre elas.' },
+      engine: { name: 'Recuperação', full: (n: number) => `Recuperação · ${n} min`, help: (n: number) => `Mantenha um ritmo leve e constante por ${minutes(n)}.` },
+    },
   },
 } as const;

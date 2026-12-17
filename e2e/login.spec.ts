@@ -152,6 +152,8 @@ test('sessão encerrada por outro aparelho leva ao login com o motivo, e o aluno
   await page.goto('/login');
   await signIn(page);
   await expect(page).toHaveURL(/\/hoje$/);
+  // Espera a leitura da semana: depois do encerramento, ela mesma levaria ao login.
+  await expect(page.getByText('Nenhuma semana publicada.')).toBeVisible();
   const other = await otherDevice(request, 'Navegador Um');
   await request.delete(`${API}/v1/me/sessions`, { headers: other });
   await page.getByRole('tab', { name: 'Perfil' }).click();
@@ -176,6 +178,9 @@ test('sem internet, o aluno continua dentro do aplicativo e a tela de aparelhos 
   await expect(page.getByText('Nenhuma semana publicada.')).toBeVisible();
   await page.getByRole('tab', { name: 'Perfil' }).click();
   await context.setOffline(false);
-  await page.getByRole('button', { name: 'Tentar de novo' }).click();
+  // A aba "Hoje" também oferece a nova tentativa. Fora da tela, ela fica com `inert`.
+  const onScreen = page.locator(':not([inert] *)');
+  await expect(page.getByText('A lista de aparelhos precisa de internet.').and(onScreen)).toBeVisible();
+  await page.getByRole('button', { name: 'Tentar de novo' }).and(onScreen).click();
   await expect(page.getByText('Este aparelho')).toBeVisible();
 });

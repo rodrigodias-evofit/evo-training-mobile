@@ -14,6 +14,8 @@ yarn start
 
 A variável `EXPO_PUBLIC_API_BASE_URL` define o endereço da API. Sem ela, o aplicativo usa `http://127.0.0.1:4310`. O Expo embute o valor no pacote. Por isso, nenhum segredo entra em variável `EXPO_PUBLIC_*`.
 
+A variável `EXPO_PUBLIC_VIDEO_SEARCH_BASE_URL` define a base da busca de vídeo dos exercícios. Ela só vale com `https`. Sem ela, o aplicativo usa a busca do YouTube. O endereço nunca leva dado do aluno.
+
 O banco cifrado exige um aplicativo compilado com o plugin do `expo-sqlite`. O Expo Go não traz o SQLCipher.
 
 ## Como verificar
@@ -40,6 +42,7 @@ O Vitest tem duas partes, em `vitest.config.ts`:
 | `src/core/auth/` | `TokenVault`, o único lugar do token |
 | `src/core/db/` | `LocalStore`, o banco local com um arquivo por usuário |
 | `src/core/api/` | cliente da API já ligado ao `TokenVault` |
+| `src/core/video-search.ts` | único lugar que monta o endereço do vídeo do exercício |
 | `src/core/i18n/` | todo texto visível e os formatos de data, hora e número |
 | `contract/` | contrato da API; `yarn contract:sync` copia do repositório da API |
 
