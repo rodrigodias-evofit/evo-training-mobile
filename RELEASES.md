@@ -1,5 +1,18 @@
 # Versões
 
+## v0.4.0 | 17/12/2026 | Sprint 3, semana do aluno, IA, revisão e aprovação
+
+**Entrou**
+- Aba Semana: os 7 dias da semana publicada, com o selo "Hoje" no fuso da equipe, mesmo sem internet.
+- Aviso quando o treinador republica a semana.
+
+**Testes:** 365 testes e 33 no navegador, na verificação completa do GitHub. Também passou o teste de ponta a ponta com API, banco, web e aplicativo no navegador, todos reais.
+
+**Sem teste ou com limite conhecido**
+- O aplicativo instalado: faltam o Xcode e a plataforma Android 37. O teste real usou a versão de navegador.
+
+**Como voltar:** Instale a v0.3.0.
+
 ## v0.3.0 | 17/12/2026 | Sprint 2, método, ficha e autorizações
 
 **Entrou**
