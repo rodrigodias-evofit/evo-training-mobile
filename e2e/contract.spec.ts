@@ -11,6 +11,7 @@ interface Schema {
   properties?: Record<string, Schema>;
   items?: Schema;
   prefixItems?: Schema[];
+  anyOf?: Schema[];
 }
 interface Contract {
   paths: Record<string, Record<string, { responses: Record<string, { content?: Record<string, { schema: Schema }>; 'x-details-item'?: Schema }> }>>;
@@ -31,6 +32,8 @@ const typeOf = (value: unknown) =>
 /** Lista as diferenças entre o valor e o esquema. Campo fora do contrato também é diferença. */
 function differences(schema: Schema, value: unknown, at = '$'): string[] {
   if (schema.$ref) return differences(contract.components.schemas[schema.$ref.split('/').pop()!]!, value, at);
+  // Basta servir a uma das formas. Se nenhuma serve, mostra as diferenças da que chegou mais perto.
+  if (schema.anyOf) return schema.anyOf.map((one) => differences(one, value, at)).sort((a, b) => a.length - b.length)[0] ?? [];
   if ('const' in schema && schema.const !== value) return [`${at}: ${JSON.stringify(value)}`];
   const types = schema.type ? [schema.type].flat() : [];
   // O contrato escreve o campo que aceita nulo como `type: [x, 'null']`, e não repete o nulo em `enum`.
@@ -239,6 +242,30 @@ test('autorizações, ficha, marcas e lesões respondem no formato exato do cont
   expect((await call('GET', marks, 200, undefined, all)).marks).toMatchObject([{ exerciseNamePt: 'Agachamento', oneRmKg: 169.01, measuredOn: '2026-12-03' }]);
 });
 
+test('a semana do aluno responde no formato exato do contrato', async ({ request }) => {
+  await request.post(`${API}/__reset`);
+  let token = '';
+  const call = caller(request, () => token);
+  const path = '/v1/athletes/me/weeks/current';
+  const email = 'aluno@exemplo.test';
+  await call('GET', path, 401);
+  ({ token } = await call('POST', '/v1/auth/login', 200, { email: 'treinador@exemplo.test', password: 'senha-de-teste-10', client: 'mobile' }));
+  await call('GET', path, 403);
+  ({ token } = await call('POST', '/v1/auth/login', 200, { email, password: 'senha-de-teste-10', client: 'mobile' }));
+  expect(await call('GET', path, 200)).toMatchObject({ current: null, next: null, republished: false, todayDayIndex: null });
+  for (const scenario of ['published', 'next-day', 'republished', 'rest', 'over', 'next-only', 'return']) {
+    expect((await request.post(`${API}/__week`, { data: { email, scenario } })).status(), scenario).toBe(204);
+    const { current, next, today, todayDayIndex } = await call('GET', path, 200);
+    // O servidor de mentira segue as regras do contrato: data do dia, dia de hoje e versão.
+    for (const week of [current, next].filter(Boolean)) {
+      for (const { dayIndex, date } of week.days) expect(Date.parse(date) - Date.parse(week.startDate)).toBe((dayIndex - 1) * 86_400_000);
+    }
+    const index = current ? (Date.parse(today) - Date.parse(current.startDate)) / 86_400_000 + 1 : null;
+    expect(todayDayIndex, scenario).toBe(index !== null && index <= 7 ? index : null);
+  }
+  expect((await request.post(`${API}/__week`, { data: { email, scenario: 'outro' } })).status()).toBe(400);
+});
+
 test('a conferência acusa campo a menos, campo a mais, tipo e formato errados', () => {
   const schema = { $ref: '#/components/schemas/SessionItem' };
   const good = { id: '00000000-0000-7000-8000-000000000001', client: 'web', deviceLabel: null, lastUsedAt: '2026-12-17T12:00:00.000Z', current: true };
@@ -247,4 +274,8 @@ test('a conferência acusa campo a menos, campo a mais, tipo e formato errados',
   for (const bad of [missing, { ...good, extra: 1 }, { ...good, id: '1' }, { ...good, client: 'tv' }, { ...good, current: 'sim' }, { ...good, lastUsedAt: 'ontem' }]) {
     expect(differences(schema, bad)).toHaveLength(1);
   }
+  const nullable = { anyOf: [schema, { type: 'null' }] };
+  expect(differences(nullable, good)).toEqual([]);
+  expect(differences(nullable, null)).toEqual([]);
+  expect(differences(nullable, { ...good, id: '1' })).toHaveLength(1);
 });

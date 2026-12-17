@@ -1,6 +1,7 @@
-import { StateEmpty } from '@/components/states';
-import { messages } from '@/core/i18n/messages.pt-BR';
+import { auth } from '@/core/auth';
+import { TodayScreen, useRefreshOnFocus } from '@/features/training';
 
 export default function TodayRoute() {
-  return <StateEmpty title={messages.today.emptyTitle} description={messages.today.emptyHelp} />;
+  useRefreshOnFocus();
+  return <TodayScreen onConsent={() => void auth.me()} />;
 }

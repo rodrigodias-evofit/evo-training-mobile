@@ -2,6 +2,7 @@
 // `e2e/contract.spec.ts` confere cada resposta com `contract/openapi.json`.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
+import { emptyWeek, weekScenario } from './mock-week.mjs';
 
 const PORT = 4316;
 const PASSWORD = 'senha-de-teste-10';
@@ -55,6 +56,7 @@ let people;
 let healthVersion; // versão vigente do texto de `health`
 let invites; // código -> { email, role, used }
 let resetEmail; // dono do código de redefinição; nulo quando ele não vale
+let weeks; // e-mail -> resposta da semana do aluno
 let sessions; // { id, token, email, client, deviceLabel, lastUsedAt, revoked }
 function reset() {
   people = new Map([
@@ -70,6 +72,7 @@ function reset() {
   ]);
   resetEmail = null;
   healthVersion = 1;
+  weeks = new Map();
   sessions = [];
 }
 reset();
@@ -130,6 +133,15 @@ createServer(async (req, res) => {
   // Publica a versão 2 do texto de `health`, como a equipe faria com o aplicativo aberto.
   if (route === 'POST /__new-health-text') {
     healthVersion = 2;
+    return send(204);
+  }
+
+  // Semana do aluno (HIST-ET-015): o teste escolhe o cenário de cada aluno, como se o treinador publicasse.
+  if (route === 'POST /__week') {
+    const { email, scenario } = (await readJson(req)) ?? {};
+    const week = people.has(email) ? weekScenario(scenario) : null;
+    if (!week) return fail(400, 'VALIDATION_FAILED', 'Cenário desconhecido.');
+    weeks.set(email, week);
     return send(204);
   }
 
@@ -265,6 +277,8 @@ createServer(async (req, res) => {
     if (!same && eraseData && kind === 'health') owner.injuries = [];
     return send(200, consentOf(owner, kind));
   }
+
+  if (route === 'GET /v1/athletes/me/weeks/current') return send(200, weeks.get(session.email) ?? emptyWeek());
 
   if (route === 'GET /v1/athletes/me/profile') {
     return send(200, {
