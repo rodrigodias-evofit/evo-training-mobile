@@ -347,6 +347,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/team/athletes/{athleteId}/coach": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Trocar o treinador do aluno (encerra o vínculo ativo e cria outro; vale na hora) */
+        put: operations["changeAthleteCoach"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/athletes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Alunos que o usuário pode ver (administrador: todos; treinador: os vinculados a ele) */
+        get: operations["listAthletes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/athletes/{athleteId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Resumo do aluno (o AccessGate decide o acesso) */
+        get: operations["getAthlete"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/team/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Auditoria da equipe, do mais novo ao mais antigo (a consulta não grava auditoria) */
+        get: operations["listTeamAudit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -532,6 +600,79 @@ export interface components {
         };
         TeamInvitesPage: {
             items: components["schemas"]["InviteItem"][];
+            nextCursor: string | null;
+        };
+        ChangeCoachRequest: {
+            /** Format: uuid */
+            coachId: string;
+        };
+        AthleteLink: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            athleteId: string;
+            /** Format: uuid */
+            coachId: string;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            endedAt: string | null;
+        };
+        CoachRef: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        AthleteListItem: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            email: string;
+            /** @enum {string} */
+            status: "active" | "disabled";
+            coach: components["schemas"]["CoachRef"] | null;
+        };
+        AthletesPage: {
+            items: components["schemas"]["AthleteListItem"][];
+            nextCursor: string | null;
+        };
+        ConsentState: {
+            /** @enum {string} */
+            kind: "health" | "health_diary" | "meal_ai" | "album" | "album_coach" | "bodyfat";
+            state: string;
+        };
+        AthleteSummary: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            email: string;
+            /** @enum {string} */
+            status: "active" | "disabled";
+            coach: components["schemas"]["CoachRef"] | null;
+            consents: components["schemas"]["ConsentState"][];
+        };
+        AuditItem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            occurredAt: string;
+            /** @enum {string} */
+            action: "auth.login" | "auth.login_failed" | "auth.logout" | "auth.password_reset" | "user.role_change" | "user.disable" | "link.change" | "invite.create" | "invite.accept" | "week.approve" | "week.change_decision" | "consent.grant" | "consent.decline" | "consent.revoke" | "access.health_read" | "access.photo_view" | "export.request" | "export.download" | "account.erase" | "flag.change" | "authz.denied" | "ai.call" | "team.update";
+            /** Format: uuid */
+            actorUserId: string | null;
+            actorName: string | null;
+            objectType: string | null;
+            /** Format: uuid */
+            objectId: string | null;
+            /** Format: uuid */
+            subjectUserId: string | null;
+            subjectName: string | null;
+            meta: {
+                [key: string]: unknown;
+            };
+        };
+        AuditPage: {
+            items: components["schemas"]["AuditItem"][];
             nextCursor: string | null;
         };
     };
@@ -2023,6 +2164,337 @@ export interface operations {
             };
             /** @description CONFLICT (convite já usado) */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    /** @description Segundos até poder tentar de novo. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    changeAthleteCoach: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                athleteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeCoachRequest"];
+            };
+        };
+        responses: {
+            /** @description vínculo ativo; o mesmo treinador de novo devolve o vínculo atual sem gravar nada */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AthleteLink"];
+                };
+            };
+            /** @description VALIDATION_FAILED (corpo ou parâmetro inválido) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FORBIDDEN (o papel do usuário não pode usar esta rota) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description NOT_FOUND (aluno inexistente, que não é aluno ou de outra equipe) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description CONFLICT (outra troca aconteceu ao mesmo tempo; tente de novo) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description ROLE_INVALID (coachId não é treinador ativo da equipe) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    /** @description Segundos até poder tentar de novo. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listAthletes: {
+        parameters: {
+            query?: {
+                /** @description Parte do nome. */
+                q?: string;
+                status?: "active" | "disabled";
+                /** @description Valor de nextCursor da página anterior. */
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok, por lower(nome) e id */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AthletesPage"];
+                };
+            };
+            /** @description VALIDATION_FAILED (corpo ou parâmetro inválido) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FORBIDDEN (o papel do usuário não pode usar esta rota) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    /** @description Segundos até poder tentar de novo. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getAthlete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID do aluno, ou "me" para o próprio aluno. Outro texto devolve 404. */
+                athleteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AthleteSummary"];
+                };
+            };
+            /** @description AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FORBIDDEN (o papel do usuário não pode usar esta rota) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description NOT_FOUND (aluno inexistente, que não é aluno, de outra equipe ou id mal escrito; corpo igual em todos os casos) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    /** @description Segundos até poder tentar de novo. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listTeamAudit: {
+        parameters: {
+            query?: {
+                action?: "auth.login" | "auth.login_failed" | "auth.logout" | "auth.password_reset" | "user.role_change" | "user.disable" | "link.change" | "invite.create" | "invite.accept" | "week.approve" | "week.change_decision" | "consent.grant" | "consent.decline" | "consent.revoke" | "access.health_read" | "access.photo_view" | "export.request" | "export.download" | "account.erase" | "flag.change" | "authz.denied" | "ai.call" | "team.update";
+                actorId?: string;
+                subjectId?: string;
+                /** @description Início do período (inclusive), ISO 8601 com fuso. */
+                from?: string;
+                /** @description Fim do período (exclusivo), ISO 8601 com fuso. */
+                to?: string;
+                /** @description Valor de nextCursor da página anterior. */
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok, por occurredAt e id */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditPage"];
+                };
+            };
+            /** @description VALIDATION_FAILED (formato errado: ação desconhecida, uuid ou data malformados, cursor ilegível) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FORBIDDEN (o papel do usuário não pode usar esta rota) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description VALIDATION_FAILED (from depois de to, ou intervalo maior que 366 dias) */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
