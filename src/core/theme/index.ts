@@ -1,6 +1,6 @@
 // Tema neutro (RF-1.10). A API valida o contraste da cor da equipe.
 export const theme = {
-  accent: '#4B5563',
+  accent: '#6B7280',
   accentFg: '#FFFFFF',
   background: '#FFFFFF',
   text: '#111827',

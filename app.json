@@ -24,7 +24,7 @@
       ["expo-router", { "sitemap": false }],
       [
         "expo-splash-screen",
-        { "backgroundColor": "#4B5563", "image": "./assets/images/splash-icon.png", "imageWidth": 76 }
+        { "backgroundColor": "#6B7280", "image": "./assets/images/splash-icon.png", "imageWidth": 76 }
       ],
       ["expo-sqlite", { "useSQLCipher": true }],
       ["expo-secure-store", { "faceIDPermission": false }]
