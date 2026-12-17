@@ -1,0 +1,12 @@
+import { messages } from '@/core/i18n/messages.pt-BR';
+
+export interface ProfileMenuItem {
+  id: string;
+  label: string;
+  href: string;
+}
+
+/** Cada história acrescenta a sua linha no fim. */
+export const profileMenuItems: ProfileMenuItem[] = [
+  { id: 'aparelhos', label: messages.profile.devices, href: '/perfil/aparelhos' },
+];

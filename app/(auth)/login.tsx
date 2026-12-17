@@ -1,8 +1,8 @@
-import { useRouter } from 'expo-router';
-import { api, tokenVault } from '@/core/api';
+import { auth, useSession } from '@/core/auth';
 import { LoginScreen } from '@/features/auth/login-screen';
 
+// Depois do login, o guarda do `_layout` leva para os termos ou para a aba "Hoje".
 export default function LoginRoute() {
-  const router = useRouter();
-  return <LoginScreen client={api} vault={tokenVault} onSignedIn={() => router.replace('/hoje')} />;
+  const session = useSession();
+  return <LoginScreen login={(email, password) => auth.login(email, password)} sessionEnded={session.status === 'signedOut' && session.ended} />;
 }

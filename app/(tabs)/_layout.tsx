@@ -1,33 +1,34 @@
-import { Redirect } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
-import { useEffect, useState } from 'react';
-import { Image } from 'react-native';
-import { StateLoading } from '@/components/states';
-import { tokenVault } from '@/core/api';
+import { Image, StyleSheet, View, type ColorValue } from 'react-native';
 import { messages } from '@/core/i18n/messages.pt-BR';
 import { theme } from '@/core/theme';
+import { SessionGate } from '@/features/settings';
 
 const homeIcon = require('@/assets/images/tabIcons/home.png');
 
+const ProfileIcon = ({ color, size }: { color: ColorValue; size: number }) => (
+  <View style={[styles.person, { width: size, height: size }]}>
+    <View style={{ width: size * 0.4, height: size * 0.4, borderRadius: size, backgroundColor: color }} />
+    <View style={{ width: size * 0.75, height: size * 0.38, borderTopLeftRadius: size, borderTopRightRadius: size, backgroundColor: color }} />
+  </View>
+);
+
 export default function TabsLayout() {
-  const [session, setSession] = useState<'checking' | 'in' | 'out'>('checking');
-
-  useEffect(() => {
-    // Se o vault falhar, o aluno entra de novo. Só a API valida o token.
-    tokenVault.get().then((token) => setSession(token ? 'in' : 'out'), () => setSession('out'));
-  }, []);
-
-  if (session === 'checking') return <StateLoading />;
-  if (session === 'out') return <Redirect href="/login" />;
   return (
-    <Tabs screenOptions={{ tabBarActiveTintColor: theme.accent }}>
-      <Tabs.Screen
-        name="hoje/index"
-        options={{
-          title: messages.tabs.today,
-          tabBarIcon: ({ color, size }) => <Image source={homeIcon} tintColor={color as string} style={{ width: size, height: size }} />,
-        }}
-      />
-    </Tabs>
+    <SessionGate area="app">
+      <Tabs screenOptions={{ tabBarActiveTintColor: theme.accent }}>
+        <Tabs.Screen
+          name="hoje/index"
+          options={{
+            title: messages.tabs.today,
+            tabBarIcon: ({ color, size }) => <Image source={homeIcon} tintColor={color as string} style={{ width: size, height: size }} />,
+          }}
+        />
+        {/* O cabeçalho é da pilha em `perfil/_layout.tsx`. */}
+        <Tabs.Screen name="perfil" options={{ title: messages.tabs.profile, headerShown: false, tabBarIcon: ProfileIcon }} />
+      </Tabs>
+    </SessionGate>
   );
 }
+
+const styles = StyleSheet.create({ person: { alignItems: 'center', justifyContent: 'space-evenly' } });

@@ -1,29 +1,43 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { createElement, type ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApiClient } from '@/api/client';
 import { StateConsentNeeded, StateEmpty, StateError, StateForbidden, StateLoading, StateOffline } from '@/components/states';
+import { AuthService } from '@/core/auth/auth-service';
+import { MemorySessionRecord } from '@/core/auth/session-record';
 import { MemoryVault } from '@/core/auth/token-vault';
+import { MemoryStore } from '@/core/db/memory-store';
 import { messages } from '@/core/i18n/messages.pt-BR';
 import { server } from '@/test/setup';
 import { LoginScreen } from './login-screen';
 
 const API = 'http://api.test';
 const TOKEN = 'token-de-teste';
+const roles = { admin: false, coach: false, athlete: true };
+const user = { id: '00000000-0000-7000-8000-000000000001', name: 'Aluno Exemplo', email: 'aluno@exemplo.test', roles };
+const team = { name: 'Equipe Exemplo', accentHex: null };
+const refused = (code: string, status: number, retryAfterSec: number | null = null) =>
+  HttpResponse.json({ error: { code, message: '', details: [], requestId: 'r', retryAfterSec } }, { status });
 const minHeight = (element: Element) => Number.parseFloat(getComputedStyle(element).minHeight);
 
 describe('tela de login', () => {
   let vault: MemoryVault;
-  const onSignedIn = vi.fn();
+  let auth: AuthService;
   const email = () => screen.getByLabelText<HTMLInputElement>('E-mail');
   const password = () => screen.getByLabelText<HTMLInputElement>('Senha');
   const button = () => screen.getByRole('button', { name: 'Entrar' });
 
   beforeEach(() => {
     vault = new MemoryVault();
-    onSignedIn.mockReset();
-    render(createElement(LoginScreen, { vault, onSignedIn, client: createApiClient({ baseUrl: API, getToken: () => vault.get() }) }));
+    auth = new AuthService({
+      vault, client: createApiClient({ baseUrl: API, getToken: () => vault.get() }), record: new MemorySessionRecord(), store: new MemoryStore(),
+    });
+    server.use(
+      http.get(`${API}/v1/me`, () => HttpResponse.json({ user, roles, team, termsPending: [] })),
+      http.post(`${API}/v1/auth/logout`, () => new HttpResponse(null, { status: 204 })),
+    );
+    render(createElement(LoginScreen, { login: (mail, secret) => auth.login(mail, secret) }));
   });
 
   function fillAndSubmit() {
@@ -38,28 +52,44 @@ describe('tela de login', () => {
     for (const element of [email(), password(), button()]) expect(minHeight(element)).toBeGreaterThanOrEqual(44);
   });
 
-  it('login correto envia client=mobile, guarda o token no vault e só então sai da tela', async () => {
+  it('login correto envia client=mobile, guarda o token no vault e só então abre a sessão', async () => {
     let body: unknown;
     server.use(http.post(`${API}/v1/auth/login`, async ({ request }) => {
       body = await request.json();
-      return HttpResponse.json({ token: TOKEN, user: { id: '1', name: 'Aluno Exemplo', email: 'aluno@exemplo.test', roles: { admin: false, coach: false, athlete: true } }, team: { name: 'Equipe Exemplo' } });
+      return HttpResponse.json({ token: TOKEN, user, team });
     }));
     let stored: Promise<string | null> | undefined;
-    onSignedIn.mockImplementation(() => { stored = vault.get(); });
+    auth.subscribe(() => { stored ??= vault.get(); });
     fillAndSubmit();
-    await waitFor(() => expect(onSignedIn).toHaveBeenCalledOnce());
+    await waitFor(() => expect(auth.getState().status).toBe('signedIn'));
     expect(await stored).toBe(TOKEN);
     expect(body).toEqual({ email: 'aluno@exemplo.test', password: 'senha-de-teste-10', client: 'mobile' });
     expect(document.documentElement.outerHTML).not.toContain(TOKEN);
   });
 
-  it('401 mostra o erro, mantém o e-mail e não guarda nada', async () => {
-    server.use(http.post(`${API}/v1/auth/login`, () => HttpResponse.json({ error: { code: 'AUTH_INVALID_CREDENTIALS', message: '', requestId: 'r' } }, { status: 401 })));
+  it.each([
+    ['credencial errada', 'AUTH_INVALID_CREDENTIALS', 401, null, 'E-mail ou senha incorretos.'],
+    ['e-mail travado', 'AUTH_INVALID_CREDENTIALS', 401, 899, 'E-mail ou senha incorretos. Tente de novo em 15 minutos.'],
+    ['último minuto da trava', 'AUTH_INVALID_CREDENTIALS', 401, 60, 'E-mail ou senha incorretos. Tente de novo em 1 minuto.'],
+    ['muitas chamadas', 'RATE_LIMITED', 429, 61, 'Muitas tentativas. Tente de novo em 2 minutos.'],
+  ])('%s: mostra o erro, mantém o e-mail e não guarda nada', async (_, code, status, retryAfterSec, text) => {
+    server.use(http.post(`${API}/v1/auth/login`, () => refused(code, status, retryAfterSec)));
     fillAndSubmit();
-    expect((await screen.findByRole('alert')).textContent).toBe('E-mail ou senha incorretos.');
+    expect((await screen.findByRole('alert')).textContent).toBe(text);
     expect(email().value).toBe('aluno@exemplo.test');
     expect(await vault.get()).toBeNull();
-    expect(onSignedIn).not.toHaveBeenCalled();
+    expect(auth.getState().status).not.toBe('signedIn');
+  });
+
+  it('quem não é aluno recebe a explicação e não entra', async () => {
+    const coach = { admin: false, coach: true, athlete: false };
+    server.use(
+      http.post(`${API}/v1/auth/login`, () => HttpResponse.json({ token: TOKEN, user: { ...user, roles: coach }, team })),
+      http.get(`${API}/v1/me`, () => HttpResponse.json({ user: { ...user, roles: coach }, roles: coach, team, termsPending: [] })),
+    );
+    fillAndSubmit();
+    expect((await screen.findByRole('alert')).textContent).toBe(messages.login.notAthlete);
+    expect(await vault.get()).toBeNull();
   });
 
   it('erro do servidor, falta de rede e falha do vault mostram o erro geral e não saem da tela', async () => {
@@ -74,15 +104,22 @@ describe('tela de login', () => {
     await fail();
     server.use(http.post(`${API}/v1/auth/login`, () => HttpResponse.error()));
     await fail();
-    server.use(http.post(`${API}/v1/auth/login`, () => HttpResponse.json({ token: TOKEN })));
+    server.use(http.post(`${API}/v1/auth/login`, () => HttpResponse.json({ token: TOKEN, user, team })));
     vi.spyOn(vault, 'set').mockRejectedValue(new Error('cofre indisponível'));
     await fail();
-    expect(onSignedIn).not.toHaveBeenCalled();
+    expect(auth.getState().status).not.toBe('signedIn');
   });
 
   it('campo vazio pede o preenchimento sem chamar a API', async () => {
     fireEvent.click(button());
     expect((await screen.findByRole('alert')).textContent).toBe(messages.login.required);
+  });
+
+  it('sessão encerrada pela API: a tela diz o motivo', () => {
+    expect(screen.queryByText(messages.login.sessionEnded)).toBeNull();
+    cleanup();
+    render(createElement(LoginScreen, { login: vi.fn(), sessionEnded: true }));
+    expect(screen.getByRole('status').textContent).toBe(messages.login.sessionEnded);
   });
 });
 

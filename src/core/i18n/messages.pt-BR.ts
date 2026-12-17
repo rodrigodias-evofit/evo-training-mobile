@@ -1,4 +1,6 @@
 // Todo texto visível do aplicativo mora aqui.
+const minutes = (n: number) => (n === 1 ? '1 minuto' : `${n} minutos`);
+
 export const messages = {
   app: { name: 'Evo-Training' },
   login: {
@@ -9,11 +11,44 @@ export const messages = {
     submitting: 'Entrando…',
     required: 'Preencha o e-mail e a senha.',
     invalid: 'E-mail ou senha incorretos.',
+    limited: 'Muitas tentativas.',
+    retryIn: (min: number) => `Tente de novo em ${minutes(min)}.`,
+    notAthlete: 'O aplicativo é só do aluno. O treinador e o administrador usam a web.',
+    sessionEnded: 'Sua sessão terminou. Entre de novo.',
   },
-  tabs: { today: 'Hoje' },
+  tabs: { today: 'Hoje', profile: 'Perfil' },
   today: {
     emptyTitle: 'Nenhuma semana publicada.',
     emptyHelp: 'Seu treinador ainda não aprovou a semana.',
+  },
+  profile: { title: 'Perfil', devices: 'Aparelhos' },
+  terms: {
+    title: 'Termos e privacidade',
+    intro: 'Leia e aceite cada documento para usar o aplicativo.',
+    docTitle: { terms: 'Termos de uso', privacy: 'Aviso de privacidade' },
+    accept: 'Li e aceito',
+    submit: 'Continuar',
+    submitting: 'Enviando…',
+    outdated: 'O texto mudou. Leia a versão nova e aceite de novo.',
+    empty: 'Nenhum documento pendente.',
+    leave: 'Sair da conta',
+    offline: 'O aceite dos termos precisa de internet.',
+  },
+  devices: {
+    title: 'Aparelhos',
+    current: 'Este aparelho',
+    client: { web: 'Navegador', mobile: 'Aplicativo' },
+    lastUsed: (date: string, time: string) => `Último uso em ${date} às ${time}`,
+    end: 'Encerrar',
+    endLabel: (name: string) => `Encerrar ${name}`,
+    endOthers: 'Encerrar todas as outras',
+    empty: 'Nenhum outro aparelho com sessão aberta.',
+    offline: 'A lista de aparelhos precisa de internet.',
+  },
+  consentTerms: {
+    missing: 'termos de uso e aviso de privacidade',
+    unlocks: 'Com o aceite, você volta a usar esta tela.',
+    unchanged: 'Os seus registros continuam guardados.',
   },
   state: {
     loading: 'Carregando…',

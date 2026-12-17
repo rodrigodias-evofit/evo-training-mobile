@@ -1,50 +1,42 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput } from 'react-native';
-import type { ApiClient } from '@/api/client';
-import type { TokenVault } from '@/core/auth/token-vault';
+import type { LoginResult } from '@/core/auth/auth-service';
 import { messages } from '@/core/i18n/messages.pt-BR';
 import { theme, TOUCH_TARGET } from '@/core/theme';
 
 interface LoginScreenProps {
-  client: ApiClient;
-  vault: TokenVault;
-  onSignedIn: () => void;
+  login: (email: string, password: string) => Promise<LoginResult>;
+  /** A API encerrou a sessão anterior. */
+  sessionEnded?: boolean;
 }
 
-export function LoginScreen({ client, vault, onSignedIn }: LoginScreenProps) {
+function textOf(result: Exclude<LoginResult, { ok: true }>): string {
+  if (result.reason === 'failed') return messages.state.error;
+  if (result.reason === 'notAthlete') return messages.login.notAthlete;
+  const retry = result.retryAfterSec === null ? '' : ` ${messages.login.retryIn(Math.max(1, Math.ceil(result.retryAfterSec / 60)))}`;
+  return messages.login[result.reason] + retry;
+}
+
+export function LoginScreen({ login, sessionEnded = false }: LoginScreenProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
 
-  /** Devolve o texto do erro, ou `null` quando o token já está no vault. */
-  async function signIn(): Promise<string | null> {
-    if (!email.trim() || !password) return messages.login.required;
-    try {
-      const { data, response } = await client.POST('/v1/auth/login', {
-        body: { email: email.trim(), password, client: 'mobile' },
-      });
-      if (!data) return response.status === 401 ? messages.login.invalid : messages.state.error;
-      await vault.set(data.token);
-      return null;
-    } catch {
-      return messages.state.error; // sem rede, ou o aparelho recusou a gravação
-    }
-  }
-
   async function submit() {
     if (sending) return;
+    if (!email.trim() || !password) return setError(messages.login.required);
     setSending(true);
     setError(null);
-    const failure = await signIn();
+    const result = await login(email.trim(), password);
     setSending(false);
-    if (failure) setError(failure);
-    else onSignedIn();
+    if (!result.ok) setError(textOf(result));
   }
 
   return (
     <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
       <Text role="heading" style={styles.title}>{messages.login.title}</Text>
+      {sessionEnded ? <Text role="status" style={styles.notice}>{messages.login.sessionEnded}</Text> : null}
 
       <Text style={styles.label}>{messages.login.email}</Text>
       <TextInput
@@ -83,6 +75,7 @@ export function LoginScreen({ client, vault, onSignedIn }: LoginScreenProps) {
 const styles = StyleSheet.create({
   page: { flexGrow: 1, justifyContent: 'center', width: '100%', maxWidth: 480, alignSelf: 'center', padding: 24, backgroundColor: theme.background },
   title: { fontSize: 24, fontWeight: '700', color: theme.text },
+  notice: { marginTop: 16, fontSize: 16, color: theme.text },
   label: { marginTop: 16, marginBottom: 4, fontSize: 14, color: theme.text },
   input: {
     minHeight: TOUCH_TARGET, paddingHorizontal: 12, borderWidth: 1, borderColor: theme.border, borderRadius: 4,
