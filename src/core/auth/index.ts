@@ -27,5 +27,5 @@ export function useSession() {
   return session;
 }
 
-export type { LoginResult } from './auth-service';
+export type { AcceptResult, InviteAnswer, LoginResult } from './auth-service';
 export { redirectFor, type Area, type Me, type SessionState } from './session-state';

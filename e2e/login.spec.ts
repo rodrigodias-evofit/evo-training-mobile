@@ -7,7 +7,7 @@ test.beforeEach(({ request }) => request.post(`${API}/__reset`));
 
 async function signIn(page: Page, password = PASSWORD, email = 'aluno@exemplo.test') {
   await page.getByLabel('E-mail').fill(email);
-  await page.getByLabel('Senha').fill(password);
+  await page.getByLabel('Senha', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Entrar' }).click();
 }
 
@@ -38,7 +38,7 @@ test('sem token, toda rota do aplicativo manda para o login', async ({ page }) =
     await expect(page).toHaveURL(/\/login$/);
     await expect(page.getByLabel('E-mail')).toBeVisible();
   }
-  for (const target of [page.getByLabel('E-mail'), page.getByLabel('Senha'), page.getByRole('button', { name: 'Entrar' })]) {
+  for (const target of [page.getByLabel('E-mail'), page.getByLabel('Senha', { exact: true }), page.getByRole('button', { name: 'Entrar' })]) {
     const box = await target.boundingBox();
     expect(box?.height).toBeGreaterThanOrEqual(44);
     expect(box?.width).toBeGreaterThanOrEqual(44);

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { expect, test } from '@playwright/test';
+import { expect, test, type APIRequestContext } from '@playwright/test';
 
 interface Schema {
   $ref?: string;
@@ -45,12 +45,10 @@ function differences(schema: Schema, value: unknown, at = '$'): string[] {
   ];
 }
 
-test('a API de mentira responde no formato exato do contrato', async ({ request }) => {
-  await request.post(`${API}/__reset`);
-  let token = '';
-
-  /** Chama a rota e confere o status e o corpo com o contrato. */
-  async function call(method: string, path: string, status: number, data?: unknown, template = path) {
+/** Devolve uma função que chama a rota e confere o status e o corpo com o contrato. */
+function caller(request: APIRequestContext, getToken = () => '') {
+  return async (method: string, path: string, status: number, data?: unknown, template = path) => {
+    const token = getToken();
     const headers = token ? { authorization: `Bearer ${token}` } : undefined;
     const response = await request.fetch(API + path, { method, data, headers });
     const name = `${method} ${path} ${status}`;
@@ -65,7 +63,13 @@ test('a API de mentira responde no formato exato do contrato', async ({ request 
     const body = await response.json();
     expect(differences(schema, body), name).toEqual([]);
     return body;
-  }
+  };
+}
+
+test('a API de mentira responde no formato exato do contrato', async ({ request }) => {
+  await request.post(`${API}/__reset`);
+  let token = '';
+  const call = caller(request, () => token);
 
   const credentials = { email: 'novo@exemplo.test', password: 'senha-de-teste-10', client: 'mobile' };
   const one = '/v1/me/sessions/{sessionId}';
@@ -97,6 +101,52 @@ test('a API de mentira responde no formato exato do contrato', async ({ request 
   token = current;
   await call('POST', '/v1/auth/logout', 204);
   expect((await call('GET', '/v1/me', 401)).error.code).toBe('AUTH_SESSION_REVOKED');
+});
+
+test('convite e redefinição de senha respondem no formato exato do contrato', async ({ request }) => {
+  await request.post(`${API}/__reset`);
+  const call = caller(request);
+  const code = (name: string) => `00000000-0000-7000-8000-000000000100.${name.padEnd(43, '0')}`;
+
+  const inspect = '/v1/auth/invites/inspect';
+  await call('POST', inspect, 400, {});
+  await call('POST', inspect, 410, { token: code('convite-usado') });
+  const invite = await call('POST', inspect, 200, { token: code('convite-aluno') });
+  expect(invite.roles.athlete).toBe(true);
+  expect(invite.documents).toHaveLength(2);
+  expect((await call('POST', inspect, 200, { token: code('convite-treinador') })).roles.athlete).toBe(false);
+
+  const accept = '/v1/auth/invites/accept';
+  const answer = {
+    token: code('convite-aluno'), name: 'Aluno Convidado', password: 'senha-de-teste-10', birthDate: '1990-05-20', client: 'mobile',
+    acceptedDocs: [{ docKind: 'terms', version: 1 }, { docKind: 'privacy', version: 1 }],
+  };
+  await call('POST', accept, 400, {});
+  await call('POST', accept, 410, { ...answer, token: code('convite-usado') });
+  await call('POST', accept, 409, { ...answer, token: code('convite-email-em-uso') });
+  for (const [change, expected] of [
+    [{ acceptedDocs: [] }, 'VALIDATION_FAILED'], [{ birthDate: undefined }, 'VALIDATION_FAILED'],
+    [{ birthDate: `${new Date().getFullYear() - 17}-01-01` }, 'AGE_UNDER_18'], [{ password: 'curta' }, 'PASSWORD_WEAK'],
+  ] as const) {
+    expect((await call('POST', accept, 422, { ...answer, ...change })).error.code).toBe(expected);
+  }
+  const session = await call('POST', accept, 201, answer); // as recusas acima não consumiram o convite
+  expect(session.user.name).toBe('Aluno Convidado');
+  await call('POST', accept, 410, answer);
+
+  const ask = '/v1/auth/password-reset/request';
+  const confirm = '/v1/auth/password-reset/confirm';
+  const change = { token: code('redefinicao'), newPassword: 'senha-nova-de-teste' };
+  await call('POST', ask, 400, {});
+  await call('POST', ask, 202, { email: 'ninguem@exemplo.test' });
+  await call('POST', confirm, 410, change);
+  await call('POST', ask, 202, { email: 'aluno@exemplo.test' });
+  await call('POST', confirm, 400, {});
+  await call('POST', confirm, 422, { ...change, newPassword: 'curta' });
+  await call('POST', confirm, 204, change);
+  await call('POST', confirm, 410, change);
+  await call('POST', '/v1/auth/login', 401, { email: 'aluno@exemplo.test', password: 'senha-de-teste-10', client: 'mobile' });
+  await call('POST', '/v1/auth/login', 200, { email: 'aluno@exemplo.test', password: change.newPassword, client: 'mobile' });
 });
 
 test('a conferência acusa campo a menos, campo a mais, tipo e formato errados', () => {

@@ -24,6 +24,8 @@ const minHeight = (element: Element) => Number.parseFloat(getComputedStyle(eleme
 describe('tela de login', () => {
   let vault: MemoryVault;
   let auth: AuthService;
+  const onForgot = vi.fn();
+  const onInvite = vi.fn();
   const email = () => screen.getByLabelText<HTMLInputElement>('E-mail');
   const password = () => screen.getByLabelText<HTMLInputElement>('Senha');
   const button = () => screen.getByRole('button', { name: 'Entrar' });
@@ -37,7 +39,7 @@ describe('tela de login', () => {
       http.get(`${API}/v1/me`, () => HttpResponse.json({ user, roles, team, termsPending: [] })),
       http.post(`${API}/v1/auth/logout`, () => new HttpResponse(null, { status: 204 })),
     );
-    render(createElement(LoginScreen, { login: (mail, secret) => auth.login(mail, secret) }));
+    render(createElement(LoginScreen, { login: (mail, secret) => auth.login(mail, secret), onForgot, onInvite }));
   });
 
   function fillAndSubmit() {
@@ -49,7 +51,7 @@ describe('tela de login', () => {
   it('todo campo tem rótulo e todo alvo de toque tem pelo menos 44 pontos', () => {
     expect(document.querySelectorAll('input')).toHaveLength(2);
     expect(password().type).toBe('password');
-    for (const element of [email(), password(), button()]) expect(minHeight(element)).toBeGreaterThanOrEqual(44);
+    for (const element of [email(), password(), ...screen.getAllByRole('button')]) expect(minHeight(element)).toBeGreaterThanOrEqual(44);
   });
 
   it('login correto envia client=mobile, guarda o token no vault e só então abre a sessão', async () => {
@@ -115,10 +117,17 @@ describe('tela de login', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(messages.login.required);
   });
 
+  it('abre a redefinição de senha e o convite', () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Esqueci a senha' }));
+    expect(onForgot).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: 'Tenho um convite' }));
+    expect(onInvite).toHaveBeenCalledOnce();
+  });
+
   it('sessão encerrada pela API: a tela diz o motivo', () => {
     expect(screen.queryByText(messages.login.sessionEnded)).toBeNull();
     cleanup();
-    render(createElement(LoginScreen, { login: vi.fn(), sessionEnded: true }));
+    render(createElement(LoginScreen, { login: vi.fn(), sessionEnded: true, onForgot, onInvite }));
     expect(screen.getByRole('status').textContent).toBe(messages.login.sessionEnded);
   });
 });

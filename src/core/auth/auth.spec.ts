@@ -6,7 +6,7 @@ import { createApiClient } from '@/api/client';
 import type { LocalStore } from '@/core/db/local-store';
 import { MemoryStore } from '@/core/db/memory-store';
 import { NodeSqliteStore } from '@/core/db/testing/node-sqlite-store';
-import { AuthService, ME_KEY, WAIT_WITH_COPY_MS, WAIT_WITHOUT_COPY_MS } from './auth-service';
+import { AuthService, ME_KEY, WAIT_WITH_COPY_MS, WAIT_WITHOUT_COPY_MS, type InviteAnswer } from './auth-service';
 import { SecureSessionRecord } from './secure-session-record';
 import { MemorySessionRecord } from './session-record';
 import { redirectFor, type Area, type Me, type SessionState } from './session-state';
@@ -43,6 +43,7 @@ class FakeApi {
   readonly tokens = new Map<string, Person>();
   readonly revoked = new Set<string>();
   readonly calls: { path: string; authorization: string | null }[] = [];
+  readonly accepted: unknown[] = [];
   pending: Partial<Record<Person, Me['termsPending']>> = {};
   /** Troca a resposta de uma rota. Sem retorno, vale a resposta normal. */
   override: (path: string) => Promise<Response> | Response | undefined = () => undefined;
@@ -64,6 +65,12 @@ class FakeApi {
       const { user, team } = meOf(person);
       return Response.json({ token, user, team });
     }
+    if (path === 'POST /v1/auth/invites/accept') {
+      this.accepted.push(await request.json());
+      this.tokens.set('segredo-convite', 'b');
+      const { user, team } = meOf('b');
+      return Response.json({ token: 'segredo-convite', user, team }, { status: 201 });
+    }
     const token = authorization?.replace('Bearer ', '') ?? '';
     const person = this.tokens.get(token);
     if (!person) return apiError(401, 'AUTH_REQUIRED');
@@ -76,6 +83,11 @@ class FakeApi {
     return apiError(404, 'NOT_FOUND');
   };
 }
+
+const INVITE_CODE = '00000000-0000-7000-8000-000000000100.codigo-do-convite-que-nao-pode-vazar-000000';
+const ANSWER: InviteAnswer = {
+  token: INVITE_CODE, name: 'Pessoa b', password: 'senha-de-teste-10', birthDate: '1990-05-20', acceptedDocs: [{ docKind: 'terms', version: 1 }, { docKind: 'privacy', version: 1 }],
+};
 
 const offline = () => Promise.reject(new TypeError('Network request failed'));
 const directory = mkdtempSync(join(tmpdir(), 'evo-auth-'));
@@ -145,6 +157,87 @@ describe.each<[string, () => LocalStore]>([
     expect(await vault.get()).toBeNull();
     expect(open).not.toHaveBeenCalled();
     await vi.waitFor(() => expect(api.revoked).toContain('segredo-coach-1'));
+  });
+
+  it('aceitar o convite cria a conta e entra nela, sem gravar nem registrar o código do convite', async () => {
+    const put = vi.spyOn(store, 'put');
+    const keep = vi.spyOn(vault, 'set');
+    const note = vi.spyOn(record, 'set');
+    const logs = (['log', 'info', 'warn', 'error', 'debug'] as const).map((level) => vi.spyOn(console, level));
+    expect(await auth.acceptInvite(ANSWER)).toEqual({ ok: true });
+    expect(api.accepted).toEqual([{ ...ANSWER, client: 'mobile', deviceLabel: 'Aparelho Exemplo' }]);
+    expect(auth.getState()).toEqual({ status: 'signedIn', me: meOf('b') });
+    expect(await vault.get()).toBe('segredo-convite');
+    const visible = JSON.stringify([auth.getState(), ...[put, keep, note, ...logs].map((spy) => spy.mock.calls)]);
+    expect(visible).toContain('segredo-convite');
+    for (const secret of [INVITE_CODE, ANSWER.password]) expect(visible).not.toContain(secret);
+  });
+
+  it('com um aluno conectado, o convite não é enviado e a conta dele continua aberta, com o registro não enviado', async () => {
+    await auth.login('a', 'certa');
+    await addUnsent();
+    expect(await auth.acceptInvite(ANSWER)).toEqual({ ok: false, reason: 'otherAccount' });
+    expect(api.accepted).toEqual([]);
+    expect(auth.getState()).toEqual({ status: 'signedIn', me: meOf('a') });
+    expect(await vault.get()).toBe('segredo-a-1');
+    expect(await store.outbox.count()).toBe(1);
+
+    // Sem banco ou sem cópia local, a sessão do aluno A ainda existe.
+    vi.spyOn(store, 'open').mockRejectedValueOnce(new Error('LOCAL_DB_KEY_INVALID'));
+    auth = newAuth();
+    await auth.restore();
+    expect(auth.getState().status).toBe('unavailable');
+    expect(await auth.acceptInvite(ANSWER)).toEqual({ ok: false, reason: 'otherAccount' });
+    expect(await vault.get()).toBe('segredo-a-1');
+  });
+
+  it.each<[string, () => Promise<unknown>]>([
+    ['saída', () => auth.logout()],
+    ['fim da sessão pela API', () => { api.revoked.add('segredo-a-1'); return auth.me(); }],
+  ])('convite aceito depois de %s: as contas não se misturam, e o primeiro recupera o dele', async (_name, leave) => {
+    await auth.login('a', 'certa');
+    await addUnsent();
+    await store.transaction(() => store.putRow('set', 's1', 1, { dono: 'a' }));
+    await leave();
+    expect(await auth.acceptInvite(ANSWER)).toEqual({ ok: true });
+    expect(await store.getRows('set')).toEqual([]);
+    expect(await store.outbox.count()).toBe(0);
+    expect(JSON.stringify([auth.getState(), await store.get(ME_KEY), await record.get()])).not.toContain(IDS.a);
+
+    await auth.logout();
+    await auth.login('a', 'certa');
+    expect(await store.getRows('set')).toEqual([{ id: 's1', rev: 1, data: { dono: 'a' } }]);
+    expect(await store.outbox.count()).toBe(1);
+  });
+
+  it('convite aceito enquanto outra conta entra: a conta que entrou continua, e a sessão do convite é encerrada', async () => {
+    let answer: (response: Response) => void = () => undefined;
+    api.override = (path) => (path === 'POST /v1/auth/invites/accept' ? new Promise((resolve) => { answer = resolve; }) : undefined);
+    const accepting = auth.acceptInvite(ANSWER);
+    await vi.waitFor(() => expect(api.calls).toHaveLength(1));
+    await auth.login('a', 'certa');
+    const { user, team } = meOf('b');
+    api.tokens.set('segredo-convite', 'b');
+    answer(Response.json({ token: 'segredo-convite', user, team }, { status: 201 }));
+    expect(await accepting).toEqual({ ok: false, reason: 'created' });
+    expect(auth.getState()).toEqual({ status: 'signedIn', me: meOf('a') });
+    expect(await vault.get()).toBe('segredo-a-1');
+    await vi.waitFor(() => expect(api.revoked).toContain('segredo-convite'));
+  });
+
+  it('convite recusado diz o motivo; conta criada sem entrada não vira erro comum', async () => {
+    api.override = () => apiError(410, 'TOKEN_INVALID');
+    expect(await auth.acceptInvite(ANSWER)).toEqual({ ok: false, reason: 'refused', status: 410, code: 'TOKEN_INVALID', retryAfterSec: null });
+    api.override = offline;
+    expect(await auth.acceptInvite(ANSWER)).toEqual({ ok: false, reason: 'offline' });
+    api.override = () => new Response('<html>Entre na rede</html>', { status: 200 });
+    expect(await auth.acceptInvite(ANSWER)).toEqual({ ok: false, reason: 'failed' });
+    api.override = () => Response.json({ ok: true });
+    expect(await auth.acceptInvite(ANSWER)).toEqual({ ok: false, reason: 'failed' });
+    api.override = (path) => (path === 'GET /v1/me' ? apiError(500, 'INTERNAL') : undefined);
+    expect(await auth.acceptInvite(ANSWER)).toEqual({ ok: false, reason: 'created' });
+    expect(auth.getState().status).not.toBe('signedIn');
+    expect(await vault.get()).toBeNull();
   });
 
   it('logout limpa o vault, encerra a sessão na API e mantém os registros do aluno', async () => {

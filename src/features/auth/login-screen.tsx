@@ -1,13 +1,14 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput } from 'react-native';
 import type { LoginResult } from '@/core/auth/auth-service';
 import { messages } from '@/core/i18n/messages.pt-BR';
-import { theme, TOUCH_TARGET } from '@/core/theme';
+import { Alert, Field, FormPage, LinkButton, Notice, SubmitButton } from './form';
 
 interface LoginScreenProps {
   login: (email: string, password: string) => Promise<LoginResult>;
   /** A API encerrou a sessão anterior. */
   sessionEnded?: boolean;
+  onForgot: () => void;
+  onInvite: () => void;
 }
 
 function textOf(result: Exclude<LoginResult, { ok: true }>): string {
@@ -17,7 +18,7 @@ function textOf(result: Exclude<LoginResult, { ok: true }>): string {
   return messages.login[result.reason] + retry;
 }
 
-export function LoginScreen({ login, sessionEnded = false }: LoginScreenProps) {
+export function LoginScreen({ login, sessionEnded = false, onForgot, onInvite }: LoginScreenProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -34,57 +35,17 @@ export function LoginScreen({ login, sessionEnded = false }: LoginScreenProps) {
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
-      <Text role="heading" style={styles.title}>{messages.login.title}</Text>
-      {sessionEnded ? <Text role="status" style={styles.notice}>{messages.login.sessionEnded}</Text> : null}
-
-      <Text style={styles.label}>{messages.login.email}</Text>
-      <TextInput
-        accessibilityLabel={messages.login.email}
-        value={email}
-        onChangeText={setEmail}
-        autoCapitalize="none"
-        autoComplete="email"
-        autoCorrect={false}
-        keyboardType="email-address"
-        style={styles.input}
+    <FormPage title={messages.login.title}>
+      {sessionEnded ? <Notice>{messages.login.sessionEnded}</Notice> : null}
+      <Field label={messages.login.email} value={email} onChangeText={setEmail} autoComplete="email" keyboardType="email-address" />
+      <Field
+        label={messages.login.password} value={password} onChangeText={setPassword} onSubmitEditing={submit}
+        autoComplete="current-password" secureTextEntry
       />
-
-      <Text style={styles.label}>{messages.login.password}</Text>
-      <TextInput
-        accessibilityLabel={messages.login.password}
-        value={password}
-        onChangeText={setPassword}
-        onSubmitEditing={submit}
-        autoCapitalize="none"
-        autoComplete="current-password"
-        autoCorrect={false}
-        secureTextEntry
-        style={styles.input}
-      />
-
-      {error ? <Text role="alert" accessibilityLiveRegion="assertive" style={styles.error}>{error}</Text> : null}
-
-      <Pressable role="button" accessibilityLabel={messages.login.submit} aria-busy={sending} disabled={sending} onPress={submit} style={styles.button}>
-        <Text style={styles.buttonText}>{sending ? messages.login.submitting : messages.login.submit}</Text>
-      </Pressable>
-    </ScrollView>
+      <Alert>{error}</Alert>
+      <SubmitButton label={messages.login.submit} busyLabel={messages.login.submitting} busy={sending} onPress={submit} />
+      <LinkButton label={messages.login.forgot} onPress={onForgot} />
+      <LinkButton label={messages.login.haveInvite} onPress={onInvite} />
+    </FormPage>
   );
 }
-
-const styles = StyleSheet.create({
-  page: { flexGrow: 1, justifyContent: 'center', width: '100%', maxWidth: 480, alignSelf: 'center', padding: 24, backgroundColor: theme.background },
-  title: { fontSize: 24, fontWeight: '700', color: theme.text },
-  notice: { marginTop: 16, fontSize: 16, color: theme.text },
-  label: { marginTop: 16, marginBottom: 4, fontSize: 14, color: theme.text },
-  input: {
-    minHeight: TOUCH_TARGET, paddingHorizontal: 12, borderWidth: 1, borderColor: theme.border, borderRadius: 4,
-    fontSize: 16, color: theme.text,
-  },
-  error: { marginTop: 16, fontSize: 14, color: theme.danger },
-  button: {
-    marginTop: 24, minHeight: TOUCH_TARGET, minWidth: TOUCH_TARGET, borderRadius: 4,
-    alignItems: 'center', justifyContent: 'center', backgroundColor: theme.accent,
-  },
-  buttonText: { fontSize: 16, fontWeight: '600', color: theme.accentFg },
-});

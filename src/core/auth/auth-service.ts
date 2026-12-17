@@ -20,6 +20,19 @@ export type LoginResult =
   | { ok: false; reason: 'notAthlete' }
   | { ok: false; reason: 'failed' };
 
+/** O que a pessoa preenche para aceitar o convite. `token` é o código do convite: ele só passa pela memória. */
+export type InviteAnswer = Omit<components['schemas']['InviteAcceptRequest'], 'client' | 'deviceLabel' | 'deviceId'>;
+
+export type AcceptResult =
+  | { ok: true }
+  /** A API criou a conta, mas o aplicativo não entrou nela. O convite já foi usado: a pessoa entra pelo login. */
+  | { ok: false; reason: 'created' }
+  /** Há outra conta conectada neste aparelho. Nada foi enviado. */
+  | { ok: false; reason: 'otherAccount' }
+  | { ok: false; reason: 'refused'; status: number; code: string | null; retryAfterSec: number | null }
+  | { ok: false; reason: 'offline' }
+  | { ok: false; reason: 'failed' };
+
 /** Chave `kv` do banco local com a última resposta de `GET /v1/me`. */
 export const ME_KEY = 'me';
 
@@ -72,6 +85,26 @@ export class AuthService {
       return { ok: false, reason: response.status === 401 ? 'invalid' : 'limited', retryAfterSec: error?.error?.retryAfterSec ?? null };
     } catch {
       return { ok: false, reason: 'failed' }; // sem rede, ou resposta que não é da API
+    }
+  }
+
+  /** Cria a conta do convite e entra nela. Com outra conta conectada, recusa sem chamar a API: o convite continua valendo. */
+  async acceptInvite(answer: InviteAnswer): Promise<AcceptResult> {
+    if (this.state.status === 'signedIn' || this.state.status === 'unavailable') return { ok: false, reason: 'otherAccount' };
+    const epoch = this.epoch;
+    try {
+      const { data, error, response } = await this.d.client.POST('/v1/auth/invites/accept', {
+        body: { ...answer, client: 'mobile', deviceLabel: this.d.deviceLabel },
+      });
+      if (data?.token && data.user?.id) {
+        if (epoch === this.epoch) return (await this.enter(data)).ok ? { ok: true } : { ok: false, reason: 'created' };
+        void this.revoke(data.token); // outra conta entrou durante a espera: ela continua conectada
+        return { ok: false, reason: 'created' };
+      }
+      if (response.ok) return { ok: false, reason: 'failed' }; // a resposta não é da API
+      return { ok: false, reason: 'refused', status: response.status, code: error?.error?.code ?? null, retryAfterSec: error?.error?.retryAfterSec ?? null };
+    } catch (error) {
+      return { ok: false, reason: error instanceof SyntaxError ? 'failed' : 'offline' }; // `SyntaxError`: a resposta não é da API
     }
   }
 
