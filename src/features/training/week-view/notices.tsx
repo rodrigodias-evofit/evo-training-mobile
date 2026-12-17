@@ -4,6 +4,7 @@ import { Notice } from '@/components/page';
 import { formatDay } from '@/core/i18n/format';
 import { messages } from '@/core/i18n/messages.pt-BR';
 import { theme } from '@/core/theme';
+import { isDeviceDay } from '../offline-week';
 import type { CurrentWeek } from './api';
 import { useWeek, type Outdated } from './week-provider';
 
@@ -21,12 +22,14 @@ export function RepublishedNotice({ data: { republished, current } }: { data: Cu
 }
 
 /** A tela mostra uma leitura antiga. O texto diz o dia da leitura, porque o selo "Hoje" é daquele dia. */
-export function OutdatedNotice({ outdated, today }: { outdated: Outdated; today: string }) {
+export function OutdatedNotice({ outdated, today, data }: { outdated: Outdated; today: string; data?: CurrentWeek }) {
   const { refresh } = useWeek();
+  // Sem internet, o dia pode vir do relógio do aparelho (L-106). A próxima leitura da API corrige.
+  const deviceDay = data !== undefined && isDeviceDay(data);
   return (
     <View style={styles.box}>
       <Notice>{messages.week.outdated[outdated]}</Notice>
-      <Text style={styles.text}>{messages.week.readOn(formatDay(today))}</Text>
+      <Text style={styles.text}>{deviceDay ? messages.training.deviceClock : messages.week.readOn(formatDay(today))}</Text>
       {outdated === 'updating' ? null : <Button variant="secondary" label={messages.state.retry} onPress={() => void refresh()} />}
     </View>
   );

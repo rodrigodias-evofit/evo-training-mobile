@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 import { SLOW_AFTER_MS, type LoadState } from '@/components/request';
-import { createWeekSource, type CurrentWeek, type WeekSourceDeps } from './api';
+import { createWeekSource, type CurrentWeek, type WeekSource, type WeekSourceDeps } from './api';
 import { hasPercent } from './plan';
 import type { Marks } from './prescription';
 
@@ -36,7 +36,11 @@ export function useWeek(): WeekValue {
 
 const LOADING: WeekState = { status: 'loading', slow: false };
 
-type WeekProviderProps = WeekSourceDeps & { children?: ReactNode };
+type WeekProviderProps = WeekSourceDeps & {
+  /** Troca a origem dos dados sem mudar as telas (L-106): a HIST-ET-019 lê o pacote sem internet. Precisa ser estável. */
+  wrapSource?: (source: WeekSource) => WeekSource;
+  children?: ReactNode;
+};
 
 /**
  * A semana do aluno da sessão, uma só para as abas "Hoje" e "Semana".
@@ -44,8 +48,11 @@ type WeekProviderProps = WeekSourceDeps & { children?: ReactNode };
  */
 export const WeekProvider = (props: WeekProviderProps) => <UserWeek key={props.userId} {...props} />;
 
-function UserWeek({ client, store, userId, isCurrentUser, children }: WeekProviderProps) {
-  const source = useMemo(() => createWeekSource({ client, store, userId, isCurrentUser }), [client, store, userId, isCurrentUser]);
+function UserWeek({ client, store, userId, isCurrentUser, wrapSource, children }: WeekProviderProps) {
+  const source = useMemo(() => {
+    const base = createWeekSource({ client, store, userId, isCurrentUser });
+    return wrapSource ? wrapSource(base) : base;
+  }, [client, store, userId, isCurrentUser, wrapSource]);
   const [state, setState] = useState<WeekState>(LOADING);
   const [marks, setMarks] = useState<Marks>(null);
   const [readVersionId, setReadVersionId] = useState<string | null>(null);

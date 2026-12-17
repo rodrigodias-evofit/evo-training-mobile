@@ -3,6 +3,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { emptyWeek, weekScenario } from './mock-week.mjs';
+import { handleTraining } from './mock-training.mjs';
 
 const PORT = 4316;
 const PASSWORD = 'senha-de-teste-10';
@@ -123,6 +124,8 @@ createServer(async (req, res) => {
     send(status, { error: { code, message, details, requestId: randomUUID(), retryAfterSec } }, retryAfterSec === null ? {} : { 'retry-after': String(retryAfterSec) });
 
   const route = `${req.method} ${req.url}`;
+  const findSession = (r) => sessions.find(({ token }) => r.headers.authorization === `Bearer ${token}`) ?? null;
+  if (await handleTraining(req, res, { readJson, sessionOf: findSession, setWeek: (email, week) => weeks.set(email, week) })) return;
   if (req.method === 'OPTIONS') return send(204);
   if (route === 'GET /healthz') return send(200, { ok: true });
   if (route === 'POST /__reset') {

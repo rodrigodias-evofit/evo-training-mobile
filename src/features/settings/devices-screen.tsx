@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { ApiClient } from '@/api/client';
 import type { components } from '@/api/schema';
 import { Button } from '@/components/button';
+import { LeaveQuestion } from '@/components/leave-question';
 import { Alert, Page } from '@/components/page';
 import { call, useLoad, useSending, type Answer } from '@/components/request';
 import { RequestState } from '@/components/request-state';
@@ -15,19 +16,24 @@ type Device = components['schemas']['SessionItem'];
 
 interface DevicesScreenProps {
   client: ApiClient;
-  /** Encerrar este aparelho é sair da conta. */
+  /** Encerrar este aparelho é sair da conta: apaga o banco local e o token. */
   onEndCurrent: () => Promise<void>;
+  /** Antes de sair: tenta enviar e devolve a pergunta, ou nulo quando não há registro a perder. */
+  checkLeave?: () => Promise<string | null>;
+  /** "Ficar": o envio volta a funcionar. */
+  onStay?: () => void;
   /** Lê o usuário de novo. Com termo pendente, o aplicativo leva à tela de termos. */
   onConsent: () => void;
 }
 
 const nameOf = (device: Device) => device.deviceLabel || messages.devices.client[device.client];
 
-export function DevicesScreen({ client, onEndCurrent, onConsent }: DevicesScreenProps) {
+export function DevicesScreen({ client, onEndCurrent, checkLeave = async () => null, onStay = () => undefined, onConsent }: DevicesScreenProps) {
   const load = useCallback(() => call(client.GET('/v1/me/sessions'), 200), [client]);
   const { state, reload, setData } = useLoad(load);
   const { sending, run: send } = useSending();
   const [error, setError] = useState<string | null>(null);
+  const [question, setQuestion] = useState<string | null>(null);
 
   if (state.status !== 'ready') {
     return <RequestState state={state} offlineHelp={messages.devices.offline} onRetry={reload} onConsent={onConsent} />;
@@ -52,7 +58,9 @@ export function DevicesScreen({ client, onEndCurrent, onConsent }: DevicesScreen
   function end(device: Device) {
     if (device.current) {
       return run(async () => {
-        await onEndCurrent();
+        const asked = await checkLeave();
+        if (asked) setQuestion(asked);
+        else await onEndCurrent(); // sem pendência: sai direto
         return null;
       });
     }
@@ -63,6 +71,20 @@ export function DevicesScreen({ client, onEndCurrent, onConsent }: DevicesScreen
   return (
     <Page>
       <Alert>{error}</Alert>
+      {question ? (
+        <LeaveQuestion
+          question={question}
+          busy={sending}
+          onStay={() => {
+            setQuestion(null);
+            onStay();
+          }}
+          onLeave={() => void run(async () => {
+            await onEndCurrent();
+            return null;
+          })}
+        />
+      ) : null}
       <View role="list">
         {devices.map((device) => (
           <View role="listitem" key={device.id} style={styles.device}>
