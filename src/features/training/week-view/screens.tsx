@@ -18,8 +18,8 @@ interface ScreenProps {
   onConsent: () => void;
 }
 
-/** Os estados e os avisos comuns às três telas. */
-function WeekFrame({ onConsent, children }: ScreenProps & { children: (data: CurrentWeek) => ReactNode }) {
+/** Os estados e os avisos comuns às três telas. `header` fica no topo, abaixo dos avisos de leitura antiga (HIST-ET-019). */
+function WeekFrame({ onConsent, header, children }: ScreenProps & { header?: ReactNode; children: (data: CurrentWeek) => ReactNode }) {
   const { state, refresh } = useWeek();
   if (state.status !== 'ready') {
     return <RequestState state={state} offlineHelp={messages.week.offline} onRetry={() => void refresh()} onConsent={onConsent} />;
@@ -27,8 +27,9 @@ function WeekFrame({ onConsent, children }: ScreenProps & { children: (data: Cur
   const { data, outdated } = state;
   return (
     <Page>
-      {outdated ? <OutdatedNotice outdated={outdated} today={data.today} /> : null}
+      {outdated ? <OutdatedNotice outdated={outdated} today={data.today} data={data} /> : null}
       <RepublishedNotice data={data} />
+      {header}
       {children(data)}
     </Page>
   );
@@ -39,13 +40,25 @@ function NoWeek() {
   return <StateEmpty title={messages.today.emptyTitle} description={messages.today.emptyHelp} action={{ label: messages.week.reload, onPress: reload }} />;
 }
 
+/** Espaços que o treino do dia (HIST-ET-019) preenche sem refazer a tela. */
+export interface TodaySlots {
+  /** Topo da tela: o contador de pendências. */
+  header?: ReactNode;
+  /** Embaixo do dia de hoje: "Começar treino". */
+  todayActions?: (day: PlanDay, data: CurrentWeek) => ReactNode;
+  /** Fim da tela: "Baixar PDF da semana". */
+  footer?: (data: CurrentWeek) => ReactNode;
+  /** Antes do aviso de semana não publicada: o último treino registrado (L-52). */
+  beforeNoWeek?: ReactNode;
+}
+
 /** Aba "Hoje": o treino de hoje ou, sem treino hoje, o próximo dia com treino. */
-export const TodayScreen = ({ onConsent }: ScreenProps) => (
-  <WeekFrame onConsent={onConsent}>
+export const TodayScreen = ({ onConsent, header, todayActions, footer, beforeNoWeek }: ScreenProps & TodaySlots) => (
+  <WeekFrame onConsent={onConsent} header={header}>
     {(data) => {
-      if (!data.current && !data.next) return <NoWeek />;
+      if (!data.current && !data.next) return <>{beforeNoWeek}<NoWeek /></>;
       const today = todayOf(data);
-      if (today && hasWorkout(today)) return <DayView day={today} isToday />;
+      if (today && hasWorkout(today)) return <><DayView day={today} isToday>{todayActions?.(today, data)}</DayView>{footer?.(data)}</>;
       const next = nextWorkoutOf(data);
       const why = today ? messages.week.restToday : data.current ? messages.week.over : messages.week.beforeStart;
       return (
@@ -53,6 +66,7 @@ export const TodayScreen = ({ onConsent }: ScreenProps) => (
           <Paragraph>{why}</Paragraph>
           {next ? <Section title={messages.week.nextWorkout}><DayView day={next} isToday={false} /></Section> : null}
           {next || data.next ? null : <Paragraph>{messages.week.noNext}</Paragraph>}
+          {footer?.(data)}
         </>
       );
     }}

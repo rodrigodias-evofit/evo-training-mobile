@@ -1,12 +1,13 @@
 import { Tabs } from 'expo-router/js-tabs';
-import type { ReactNode } from 'react';
+import { useCallback, type ReactNode } from 'react';
 import { Image, StyleSheet, View, type ColorValue } from 'react-native';
 import { api } from '@/core/api';
 import { auth, localStore, useSession } from '@/core/auth';
 import { messages } from '@/core/i18n/messages.pt-BR';
 import { theme } from '@/core/theme';
 import { SessionGate } from '@/features/settings';
-import { WeekProvider } from '@/features/training';
+import { SyncProvider } from '@/core/sync/sync-provider';
+import { WeekProvider, withOfflinePack, type WeekSource } from '@/features/training';
 
 const homeIcon = require('@/assets/images/tabIcons/home.png');
 
@@ -28,11 +29,23 @@ const isCurrentUser = (userId: string) => {
   return session.status === 'signedIn' && session.me.user.id === userId;
 };
 
-/** Liga a semana ao aluno da sessão. Fica dentro do `SessionGate`, que desmonta tudo quando a sessão acaba. */
+/**
+ * Liga a semana e o envio dos registros ao aluno da sessão. Fica dentro do `SessionGate`, que desmonta tudo quando a sessão acaba.
+ * Sem internet, a semana vem do pacote guardado no aparelho (HIST-ET-019, L-106).
+ */
 function SessionWeek({ children }: { children: ReactNode }) {
   const session = useSession();
-  if (session.status !== 'signedIn') return null;
-  return <WeekProvider client={api} store={localStore} userId={session.me.user.id} isCurrentUser={isCurrentUser}>{children}</WeekProvider>;
+  const userId = session.status === 'signedIn' ? session.me.user.id : null;
+  const wrapSource = useCallback(
+    (base: WeekSource) => (userId ? withOfflinePack(base, { store: localStore, userId, isCurrentUser, now: Date.now }) : base),
+    [userId],
+  );
+  if (!userId) return null;
+  return (
+    <SyncProvider client={api} store={localStore} userId={userId} isCurrentUser={isCurrentUser}>
+      <WeekProvider client={api} store={localStore} userId={userId} isCurrentUser={isCurrentUser} wrapSource={wrapSource}>{children}</WeekProvider>
+    </SyncProvider>
+  );
 }
 
 export default function TabsLayout() {
@@ -40,10 +53,12 @@ export default function TabsLayout() {
     <SessionGate area="app">
       <SessionWeek>
         <Tabs screenOptions={{ tabBarActiveTintColor: theme.accent }}>
+          {/* O cabeçalho de "Hoje" é da pilha em `hoje/_layout.tsx`. */}
           <Tabs.Screen
-            name="hoje/index"
+            name="hoje"
             options={{
               title: messages.tabs.today,
+              headerShown: false,
               tabBarIcon: ({ color, size }) => <Image source={homeIcon} tintColor={color as string} style={{ width: size, height: size }} />,
             }}
           />

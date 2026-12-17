@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-17T12:00:00.000Z",
+  "team": {
+    "name": "Equipe Exemplo",
+    "accentHex": null,
+    "timezone": "America/Sao_Paulo"
+  },
+  "athlete": {
+    "id": "00000000-0000-7000-8000-000000000001",
+    "name": "Aluno Exemplo"
+  },
+  "profile": {
+    "goal": null,
+    "level": null,
+    "daysPerWeek": null,
+    "minutesPerSession": null
+  },
+  "consents": {
+    "health": "granted",
+    "health_diary": "none",
+    "meal_ai": "none",
+    "album": "none",
+    "album_coach": "none",
+    "bodyfat": "none"
+  },
+  "weeks": {
+    "current": {
+      "view": "athlete",
+      "versionId": "00000000-0000-7000-8000-000000009000",
+      "weekId": "00000000-0000-7000-8000-000000009001",
+      "startDate": "__TODAY__",
+      "versionNo": 1,
+      "intent": "progredir",
+      "publishedAt": "2026-12-01T12:00:00.000Z",
+      "deliveredAt": null,
+      "changeSummary": null,
+      "days": [
+        {
+          "dayIndex": 1,
+          "date": "__TODAY__",
+          "title": "Força",
+          "parts": 1,
+          "blocks": [
+            {
+              "id": "00000000-0000-7000-8000-000000009050",
+              "part": 1,
+              "position": 0,
+              "kind": "strength",
+              "title": null,
+              "format": null,
+              "formatParams": {},
+              "description": null,
+              "items": [
+                {
+                  "id": "00000000-0000-7000-8000-000000009101",
+                  "position": 0,
+                  "exerciseId": "00000000-0000-7000-8000-000000009201",
+                  "exerciseName": "Agachamento",
+                  "videoQuery": "agachamento execucao",
+                  "sets": 7,
+                  "reps": 5,
+                  "perSide": false,
+                  "durationSec": null,
+                  "distanceM": null,
+                  "calories": null,
+                  "loadKind": "kg",
+                  "loadValue": 40,
+                  "rpe": null,
+                  "note": null
+                },
+                {
+                  "id": "00000000-0000-7000-8000-000000009102",
+                  "position": 1,
+                  "exerciseId": "00000000-0000-7000-8000-000000009202",
+                  "exerciseName": "Supino",
+                  "videoQuery": "supino execucao",
+                  "sets": 7,
+                  "reps": 8,
+                  "perSide": false,
+                  "durationSec": null,
+                  "distanceM": null,
+                  "calories": null,
+                  "loadKind": "kg",
+                  "loadValue": 40,
+                  "rpe": null,
+                  "note": null
+                },
+                {
+                  "id": "00000000-0000-7000-8000-000000009103",
+                  "position": 2,
+                  "exerciseId": "00000000-0000-7000-8000-000000009203",
+                  "exerciseName": "Remada",
+                  "videoQuery": "remada execucao",
+                  "sets": 6,
+                  "reps": 10,
+                  "perSide": false,
+                  "durationSec": null,
+                  "distanceM": null,
+                  "calories": null,
+                  "loadKind": "kg",
+                  "loadValue": 40,
+                  "rpe": null,
+                  "note": null
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "next": null
+  },
+  "exercises": [
+    {
+      "id": "00000000-0000-7000-8000-000000009201",
+      "name": "Agachamento",
+      "videoQuery": "agachamento execucao"
+    },
+    {
+      "id": "00000000-0000-7000-8000-000000009202",
+      "name": "Supino",
+      "videoQuery": "supino execucao"
+    },
+    {
+      "id": "00000000-0000-7000-8000-000000009203",
+      "name": "Remada",
+      "videoQuery": "remada execucao"
+    }
+  ],
+  "recentSessions": []
+}
