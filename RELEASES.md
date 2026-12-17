@@ -1,5 +1,19 @@
 # Versões
 
+## v0.3.0 | 17/12/2026 | Sprint 2, método, ficha e autorizações
+
+**Entrou**
+- As seis autorizações: o aluno lê o texto, ativa, recusa, revoga e escolhe manter ou apagar.
+- Minha ficha, minhas marcas e minhas lesões. A nota da lesão não fica guardada no aparelho.
+- Chave "Aparecer no quadro da turma", desligada no início.
+
+**Testes:** 301 testes e 25 no navegador, na verificação completa do GitHub. Também passou o teste de ponta a ponta com API, banco, web e aplicativo no navegador, todos reais.
+
+**Sem teste ou com limite conhecido**
+- O aplicativo instalado: faltam o Xcode e a plataforma Android 37. O teste real usou a versão de navegador.
+
+**Como voltar:** Instale a v0.2.0.
+
 ## v0.2.0 | 17/12/2026 | Sprint 1, acesso e equipes
 
 **Entrou**
