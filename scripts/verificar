@@ -12,6 +12,8 @@ run yarn eslint .
 run yarn typecheck
 node scripts/check-boundaries.mjs
 run yarn contract:check
+node scripts/scan-secrets.mjs --self-test
+node scripts/scan-secrets.mjs
 run yarn vitest run --maxWorkers=2
 run yarn export:android
 if [ "$mode" = "--full" ]; then

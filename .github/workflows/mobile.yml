@@ -25,6 +25,7 @@ jobs:
       - run: yarn typecheck
       - run: yarn check:boundaries
       - run: yarn contract:check
+      - run: node scripts/scan-secrets.mjs --self-test && node scripts/scan-secrets.mjs
       - run: yarn test
       - run: yarn export:android
       - run: yarn export:web
