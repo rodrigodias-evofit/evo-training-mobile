@@ -28,4 +28,5 @@ export function useSession() {
 }
 
 export type { AcceptResult, InviteAnswer, LoginResult } from './auth-service';
+export { refreshMeOnForeground } from './foreground';
 export { redirectFor, type Area, type Me, type SessionState } from './session-state';

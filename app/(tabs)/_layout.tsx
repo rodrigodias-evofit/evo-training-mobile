@@ -1,8 +1,8 @@
 import { Tabs } from 'expo-router/js-tabs';
-import { useCallback, type ReactNode } from 'react';
-import { Image, StyleSheet, View, type ColorValue } from 'react-native';
+import { useCallback, useEffect, type ReactNode } from 'react';
+import { AppState, Image, StyleSheet, View, type ColorValue } from 'react-native';
 import { api } from '@/core/api';
-import { auth, localStore, useSession } from '@/core/auth';
+import { auth, localStore, refreshMeOnForeground, useSession } from '@/core/auth';
 import { messages } from '@/core/i18n/messages.pt-BR';
 import { theme } from '@/core/theme';
 import { SessionGate } from '@/features/settings';
@@ -62,6 +62,8 @@ function SessionWeek({ children }: { children: ReactNode }) {
     (base: WeekSource) => (userId ? withOfflinePack(base, { store: localStore, userId, isCurrentUser, now: Date.now }) : base),
     [userId],
   );
+  // Aviso novo com o aplicativo aberto: ao voltar para a frente, lê /v1/me e o SessionGate leva à tela de termos.
+  useEffect(() => (userId ? refreshMeOnForeground(AppState, () => auth.me()) : undefined), [userId]);
   if (!userId) return null;
   return (
     <SyncProvider client={api} store={localStore} userId={userId} isCurrentUser={isCurrentUser}>

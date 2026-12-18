@@ -6,6 +6,7 @@ import { createApiClient } from '@/api/client';
 import type { LocalStore } from '@/core/db/local-store';
 import { MemoryStore } from '@/core/db/memory-store';
 import { NodeSqliteStore } from '@/core/db/testing/node-sqlite-store';
+import { refreshMeOnForeground } from './foreground';
 import { AuthService, ME_KEY, WAIT_WITH_COPY_MS, WAIT_WITHOUT_COPY_MS, type InviteAnswer } from './auth-service';
 import { SecureSessionRecord } from './secure-session-record';
 import { MemorySessionRecord } from './session-record';
@@ -468,6 +469,37 @@ describe.each<[string, () => LocalStore]>([
     api.pending.a = [];
     expect(await auth.me()).toBe(true);
     expect(targets()).toEqual(['/hoje', '/hoje', null]);
+  });
+
+  it('aviso versão 2 publicado com o aplicativo aberto: ao voltar para a frente, a pessoa vai para os termos; sem internet, fica onde está', async () => {
+    await auth.login('a', 'certa');
+    const where = () => {
+      const session = auth.getState();
+      if (session.status !== 'signedIn') throw new Error(session.status);
+      return redirectFor(session, 'app');
+    };
+    expect(where()).toBeNull();
+    let listener: (status: string) => void = () => undefined;
+    const remove = vi.fn();
+    const stop = refreshMeOnForeground({ addEventListener: (_type, fn) => ((listener = fn), { remove }) }, () => auth.me());
+
+    api.pending.a = [{ docKind: 'privacy', version: 2 }];
+    listener('background');
+    await new Promise((r) => setTimeout(r, 0));
+    expect(where()).toBeNull(); // só a volta para a frente lê de novo
+
+    api.override = offline;
+    listener('active');
+    await new Promise((r) => setTimeout(r, 0));
+    expect(where()).toBeNull(); // sem internet, nada muda e a tela não trava
+
+    api.override = () => undefined;
+    listener('active');
+    await vi.waitFor(() => expect(where()).toBe('/terms'));
+    const session = auth.getState();
+    expect(session.status === 'signedIn' && session.me.termsPending).toEqual([{ docKind: 'privacy', version: 2 }]);
+    stop();
+    expect(remove).toHaveBeenCalledOnce();
   });
 });
 
