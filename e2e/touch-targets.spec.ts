@@ -105,9 +105,9 @@ test('critério 11: telas principais do aplicativo a 360 px, sem rolagem lateral
   await expect(page).toHaveURL(/\/semana$/);
   await check(link(page, /^Abrir o dia 1/).first());
 
-  await page.getByRole('tab', { name: 'WOD' }).click();
-  await check(link(page, /^Abrir o WOD Fran de teste/));
-  await link(page, /^Abrir o WOD Fran de teste/).click();
+  await page.getByRole('tab', { name: 'Treino' }).click();
+  await check(link(page, /^Abrir o treino Fran de teste/));
+  await link(page, /^Abrir o treino Fran de teste/).click();
   await check(shown(page, page.getByRole('heading', { name: 'Fran de teste' })));
 
   await page.getByRole('tab', { name: 'Refeições' }).click();

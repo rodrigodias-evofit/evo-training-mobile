@@ -33,8 +33,8 @@ async function openFran(page: Page) {
   await page.getByLabel('Senha', { exact: true }).fill(PASSWORD);
   await button(page, 'Entrar').click();
   await pack;
-  await page.getByRole('tab', { name: 'WOD' }).click();
-  await shown(page, page.getByRole('link', { name: /^Abrir o WOD Fran de teste/ })).click();
+  await page.getByRole('tab', { name: 'Treino' }).click();
+  await shown(page, page.getByRole('link', { name: /^Abrir o treino Fran de teste/ })).click();
   await expect(shown(page, page.getByRole('heading', { name: 'Fran de teste' }))).toBeVisible();
 }
 
@@ -99,7 +99,7 @@ test('critérios 19 e 20: resultado sem internet, contador, envio quando a rede 
   await recordOffline(page, '9:30');
   await expect(text(page, 'Rx · 9:30')).toBeVisible();
   await expect(text(page, BOARD_OFFLINE)).toBeVisible();
-  await expect(button(page, 'Baixar PDF do WOD. O PDF precisa de internet.')).toHaveAttribute('aria-disabled', 'true');
+  await expect(button(page, 'Baixar PDF do treino. O PDF precisa de internet.')).toHaveAttribute('aria-disabled', 'true');
   expect((await wodState(request)).results).toEqual([]);
 
   await context.setOffline(false);
@@ -111,8 +111,8 @@ test('critérios 19 e 20: resultado sem internet, contador, envio quando a rede 
   await expect(text(page, BOARD_OFFLINE)).toHaveCount(0);
 
   // Na lista, o selo do resultado.
-  await page.getByRole('tab', { name: 'WOD' }).click();
-  await expect(shown(page, page.getByRole('link', { name: /^Abrir o WOD Fran de teste.*Resultado registrado/ }))).toBeVisible();
+  await page.getByRole('tab', { name: 'Treino' }).click();
+  await expect(shown(page, page.getByRole('link', { name: /^Abrir o treino Fran de teste.*Resultado registrado/ }))).toBeVisible();
 });
 
 test('critério 19: sem internet, a lista e o WOD abrem do pacote guardado no aparelho', async ({ page, context }) => {
@@ -122,9 +122,9 @@ test('critério 19: sem internet, a lista e o WOD abrem do pacote guardado no ap
   await button(page, 'Entrar').click();
   await pack;
   await context.setOffline(true);
-  await page.getByRole('tab', { name: 'WOD' }).click();
+  await page.getByRole('tab', { name: 'Treino' }).click();
   await expect(text(page, 'Você está sem internet. A lista vem do aparelho e o resultado fica guardado até a internet voltar.')).toBeVisible();
-  await shown(page, page.getByRole('link', { name: /^Abrir o WOD AMRAP de teste/ })).click();
+  await shown(page, page.getByRole('link', { name: /^Abrir o treino AMRAP de teste/ })).click();
   await expect(shown(page, page.getByRole('heading', { name: 'AMRAP de teste' }))).toBeVisible();
   // O AMRAP aceita só rodadas e repetições: os campos de tempo e carga não aparecem.
   await expect(shown(page, page.getByLabel('Rodadas completas'))).toBeVisible();
@@ -142,7 +142,7 @@ test('critério 18b: DUPLICATE_RESULT guarda o valor; "Usar o meu" vira edição
   const [other] = (await wodState(request)).results;
 
   await context.setOffline(false);
-  await expect(text(page, 'Você já tem um resultado neste WOD. Edite o resultado existente.')).toBeVisible({ timeout: 60_000 });
+  await expect(text(page, 'Você já tem um resultado neste treino. Edite o resultado existente.')).toBeVisible({ timeout: 60_000 });
   await expect(text(page, 'Valor neste aparelho: Rx · 9:00')).toBeVisible();
   await expect(text(page, 'Valor no servidor: Rx · 10:00')).toBeVisible({ timeout: 30_000 });
   await expect(button(page, 'Manter o do servidor')).toBeVisible();
@@ -153,5 +153,5 @@ test('critério 18b: DUPLICATE_RESULT guarda o valor; "Usar o meu" vira edição
   await expect.poll(async () => (await wodState(request)).results, { timeout: 60_000 })
     .toEqual([expect.objectContaining({ id: other?.id, rev: 2, timeMs: 540_000 })]);
   await expect(text(page, 'Rx · 9:00')).toBeVisible();
-  await expect(text(page, 'Você já tem um resultado neste WOD. Edite o resultado existente.')).toHaveCount(0);
+  await expect(text(page, 'Você já tem um resultado neste treino. Edite o resultado existente.')).toHaveCount(0);
 });

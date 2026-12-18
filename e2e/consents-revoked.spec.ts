@@ -130,8 +130,8 @@ test('critério 7: as seis revogadas sem apagar; telas de saúde sem dado, fila 
   await expect.poll(async () => (await trainingState(request)).uniqueIds, { timeout: 30_000 }).toBe(2);
 
   // 2. WOD: resultado do "Fran de teste".
-  await page.getByRole('tab', { name: 'WOD' }).click();
-  await link(page, /^Abrir o WOD Fran de teste/).click();
+  await page.getByRole('tab', { name: 'Treino' }).click();
+  await link(page, /^Abrir o treino Fran de teste/).click();
   await shown(page, page.getByRole('radio', { name: 'Rx' })).click();
   await field(page, 'Tempo (m:ss)').fill('9:30');
   await button(page, 'Salvar resultado').click();
@@ -253,9 +253,9 @@ test('critério 7: as seis revogadas sem apagar; telas de saúde sem dado, fila 
   await secondSet.getByLabel('Carga (kg)').fill('45');
   await button(page, 'Salvar a série 2 de Agachamento').click();
   await expect(trainingCounter(page)).toHaveText('1 para enviar');
-  await page.getByRole('tab', { name: 'WOD' }).click();
-  await page.getByRole('tab', { name: 'WOD' }).click(); // volta à lista
-  await link(page, /^Abrir o WOD AMRAP de teste/).click();
+  await page.getByRole('tab', { name: 'Treino' }).click();
+  await page.getByRole('tab', { name: 'Treino' }).click(); // volta à lista
+  await link(page, /^Abrir o treino AMRAP de teste/).click();
   await shown(page, page.getByRole('radio', { name: 'Rx' })).click();
   await field(page, 'Rodadas completas').fill('6');
   await field(page, 'Repetições extras').fill('4');

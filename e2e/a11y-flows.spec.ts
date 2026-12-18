@@ -73,7 +73,7 @@ test.beforeEach(async ({ page, request }) => {
 test('fluxo 1: o aluno registra uma série do treino sem internet e vê o contador de pendentes', async ({ page, context }) => {
   await context.setOffline(true);
   await expect(button(page, 'Começar treino')).toBeVisible();
-  await expectFlow(page, 'Hoje', ['Começar treino', 'Hoje', 'Semana', 'WOD', 'Perfil', 'Refeições', 'Evolução']);
+  await expectFlow(page, 'Hoje', ['Começar treino', 'Hoje', 'Semana', 'Treino', 'Perfil', 'Refeições', 'Evolução']);
   await button(page, 'Começar treino').click();
   const row = shown(page, page.locator('[aria-label="Série 1: Agachamento"]'));
   await expect(row).toBeVisible();
@@ -89,10 +89,10 @@ test('fluxo 1: o aluno registra uma série do treino sem internet e vê o contad
 });
 
 test('fluxo 2: o aluno abre o WOD, informa o tempo e salva', async ({ page }) => {
-  await page.getByRole('tab', { name: 'WOD' }).click();
-  const fran = shown(page, page.getByRole('link', { name: /^Abrir o WOD Fran de teste/ }));
+  await page.getByRole('tab', { name: 'Treino' }).click();
+  const fran = shown(page, page.getByRole('link', { name: /^Abrir o treino Fran de teste/ }));
   await expect(fran).toBeVisible();
-  await expectFlow(page, 'lista de WOD', [/^Abrir o WOD Fran de teste/, /^Abrir o WOD AMRAP de teste/]);
+  await expectFlow(page, 'lista de WOD', [/^Abrir o treino Fran de teste/, /^Abrir o treino AMRAP de teste/]);
   await fran.click();
   await expect(shown(page, page.getByRole('heading', { name: 'Fran de teste' }))).toBeVisible();
   await expectFlow(page, 'WOD', ['Rx', 'Escalado', 'Tempo (m:ss)', 'Salvar resultado']);

@@ -248,7 +248,7 @@ function ResultArea({ wod, view, recorder, onOpenPending }: {
   );
 }
 
-/** "Baixar PDF do WOD": a mesma função do PDF da semana, com a rota 81. Precisa de internet e do PDF pronto. */
+/** "Baixar PDF do treino": a mesma função do PDF da semana, com a rota 81. Precisa de internet e do PDF pronto. */
 function PdfDownload({ api, wodId, ready, online }: { api: WodApi; wodId: string; ready: boolean; online: boolean }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
