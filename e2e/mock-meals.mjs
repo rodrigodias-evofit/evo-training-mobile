@@ -74,6 +74,18 @@ const mealDto = (id, { rev, data, confirmed, source = 'manual' }) => ({
   fatG: data.fatG, confirmed, source, photoId: data.photoId, rev, analysis: state.analyses.get(id) ?? null,
 });
 
+/**
+ * HIST-ET-028: a decisão da rota 39 (`mock-api.mjs`) chega ao pacote. Este arquivo guarda `health_diary`, `meal_ai`, `album`
+ * e `album_coach` do pacote. Devolve `true` quando o tipo é deste arquivo.
+ */
+const PACK_FIELDS = { health_diary: 'diary', meal_ai: 'mealAi', album: 'album', album_coach: 'albumCoach' };
+export function setPackConsent(kind, value) {
+  const field = PACK_FIELDS[kind];
+  if (!field) return false;
+  state[field] = value;
+  return true;
+}
+
 /** Chave geral da análise por foto, para a rota `GET /v1/features` de `mock-api.mjs`. */
 export const mealFeatures = () => ({ realPhotoAi: state.realPhotoAi });
 

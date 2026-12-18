@@ -31,6 +31,7 @@ let state;
 function reset() {
   state = {
     health: 'granted',
+    bodyfat: 'none', // HIST-ET-028: a função segue desligada; o estado só acompanha a decisão da rota 39
     trainingEmails: new Set(), // só estes alunos recebem a semana de treino no pacote
     failNextBatch: false,
     poisonId: null,
@@ -47,6 +48,7 @@ function packNow(email = null) {
   const pack = JSON.parse(FIXTURE.replaceAll('__TODAY__', today()));
   if (email !== null && !state.trainingEmails.has(email)) pack.weeks.current = null; // o pacote segue a semana do próprio aluno
   pack.consents.health = state.health;
+  pack.consents.bodyfat = state.bodyfat;
   extension?.pack(pack);
   pack.generatedAt = new Date().toISOString();
   for (const section of packSections) pack[section.key] = section.build(email);
@@ -54,7 +56,16 @@ function packNow(email = null) {
 }
 // O ETag muda com o dia e com a autorização; `generatedAt` fica fora dele, como no contrato.
 const etagNow = (email) =>
-  `"${[ETAG_BASE, today(), state.health, state.trainingEmails.has(email) ? 'semana' : 'vazio', ...packSections.map((section) => section.tag(email))].join('-')}${extension?.etag() ?? ''}"`;
+  `"${[ETAG_BASE, today(), state.health, state.bodyfat, state.trainingEmails.has(email) ? 'semana' : 'vazio', ...packSections.map((section) => section.tag(email))].join('-')}${extension?.etag() ?? ''}"`;
+/**
+ * HIST-ET-028: a decisão da rota 39 (`mock-api.mjs`) chega ao pacote. Este arquivo guarda `health` e `bodyfat` do pacote;
+ * as outras quatro ficam com `mock-meals.mjs`. Devolve `true` quando o tipo é deste arquivo.
+ */
+export function setPackConsent(kind, value) {
+  if (kind !== 'health' && kind !== 'bodyfat') return false;
+  state[kind] = value;
+  return true;
+}
 /** Resposta de `weeks/current` coerente com o pacote: a semana começa hoje e hoje é o dia 1. */
 export const trainingWeek = () => ({
   current: packNow().weeks.current, next: null, republished: false, today: today(), timezone: 'America/Sao_Paulo', todayDayIndex: 1,

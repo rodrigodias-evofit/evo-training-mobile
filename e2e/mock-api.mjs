@@ -4,7 +4,7 @@ import { Buffer } from 'node:buffer'; // HIST-ET-023: corpo cru da rota 88
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { emptyWeek, weekScenario } from './mock-week.mjs';
-import { extendTraining, handleTraining, registerEntity, registerPackSection } from './mock-training.mjs';
+import { extendTraining, handleTraining, registerEntity, registerPackSection, setPackConsent as setTrainingConsent } from './mock-training.mjs';
 import { applyWodResult, handleWod, wodPackSection } from './mock-wod.mjs';
 import { handleMeasurements, measurementEntity } from './mock-measurements.mjs'; // HIST-ET-025
 import { handleAlbum } from './mock-album.mjs'; // HIST-ET-026: rotas 93 a 96
@@ -12,7 +12,7 @@ import { handleAlbum } from './mock-album.mjs'; // HIST-ET-026: rotas 93 a 96
 // WOD do aluno (HIST-ET-022): a seção do pacote e a entidade do lote entram pelos registros do treino.
 registerPackSection(wodPackSection);
 registerEntity('wod_result', (op) => applyWodResult(op));
-import { handleMeals, mealFeatures, mealsExtension } from './mock-meals.mjs'; // HIST-ET-023 e HIST-ET-024
+import { handleMeals, mealFeatures, mealsExtension, setPackConsent as setMealsConsent } from './mock-meals.mjs'; // HIST-ET-023 e HIST-ET-024
 
 // Medidas (HIST-ET-025): a entidade entra pelo registro do treino (L-124). O estado de `health_diary` é o que
 // `mealsExtension` põe no pacote; a leitura passa pela mesma função, para haver um só dono dessa autorização.
@@ -114,6 +114,10 @@ function consentOf({ consents }, kind) {
   const { state, decidedAt, textVersion } = consents.get(kind) ?? { state: 'never', decidedAt: null, textVersion: null };
   return { kind, state, decidedAt, textVersion, currentTextVersion: versionOf(kind), stale: state === 'granted' && textVersion < versionOf(kind) };
 }
+// HIST-ET-028: este arquivo é o dono das rotas 38 e 39. Cada decisão chega ao pacote (rota 63) pelos donos do pacote:
+// `health` e `bodyfat` em `mock-training.mjs`, as outras quatro em `mock-meals.mjs`. Assim a tela de autorizações e o pacote
+// dizem a mesma coisa, como na API.
+const mirrorToPack = (kind, decision) => setTrainingConsent(kind, decision) || setMealsConsent(kind, decision);
 const allows = (owner, kind) => consentOf(owner, kind).state === 'granted' && !consentOf(owner, kind).stale;
 const isDate = (text) => /^\d{4}-\d\d-\d\d$/.test(text) && !Number.isNaN(Date.parse(text));
 const isUuid = (text) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(text);
@@ -242,6 +246,19 @@ createServer(async (req, res) => {
       }
     }
     if (Number.isInteger(access)) privacy.access.set(found.user.id, Array.from({ length: access }, (_, n) => accessEvent(n)));
+    return send(204);
+  }
+  // HIST-ET-028: o teste concede as seis autorizações de uma vez, como o teste da API faz por SQL (a rota 39 recusa
+  // conceder `bodyfat`). O pacote acompanha. `GET` devolve o estado que a rota 38 mostraria.
+  if (req.url.startsWith('/__consents')) {
+    const email = req.method === 'GET' ? new URL(req.url, 'http://mock').searchParams.get('email') : ((await readJson(req)) ?? {}).email;
+    const found = people.get(email);
+    if (!found) return fail(400, 'VALIDATION_FAILED', 'Aluno desconhecido.');
+    if (req.method === 'GET') return send(200, { consents: KINDS.map((kind) => consentOf(found, kind)) });
+    for (const kind of KINDS) {
+      found.consents.set(kind, { state: 'granted', decidedAt: new Date().toISOString(), textVersion: versionOf(kind) });
+      mirrorToPack(kind, 'granted');
+    }
     return send(204);
   }
   if (route === 'GET /__privacy') return send(200, { downloads: privacy.downloads, erased: privacy.erased, people: [...people.keys()] });
@@ -497,6 +514,7 @@ createServer(async (req, res) => {
     const allowed = decision === 'granted' || (decision === 'declined' ? state === 'never' : state === 'granted');
     if (!same && !allowed) return fail(422, 'CONSENT_TRANSITION_INVALID', 'Esta mudança de autorização não é possível agora.');
     if (!same) owner.consents.set(kind, { state: decision, decidedAt: new Date().toISOString(), textVersion });
+    if (!same) mirrorToPack(kind, decision); // HIST-ET-028
     if (!same && eraseData && kind === 'health') owner.injuries = [];
     return send(200, consentOf(owner, kind));
   }
