@@ -86,7 +86,11 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Corrigir nome, e-mail ou data de nascimento do próprio usuário
+         * @description Qualquer papel. Só os campos enviados mudam; corpo sem name, email nem birthDate responde 400. Nome novo (1 a 120 caracteres) não exige senha. E-mail novo e data de nascimento nova exigem currentPassword: senha ausente ou errada responde 422 PASSWORD_INVALID e conta no limite de 5 senhas erradas em 15 minutos, o mesmo contador das rotas 99 e 101. O e-mail é gravado em minúsculas e é único: e-mail de outro usuário, da mesma equipe ou de outra, responde 409. Ao trocar o e-mail, as outras sessões do usuário deixam de valer e a atual continua. birthDate só vale para aluno e recusa menor de 18 anos sem gravar nada. Objetivo, nível, equipamento e marcas são da ficha e só o treinador os corrige (L-19). A rota não grava auditoria.
+         */
+        patch: operations["updateMe"];
         trace?: never;
     };
     "/v1/me/password": {
@@ -407,6 +411,26 @@ export interface paths {
         };
         /** Auditoria da equipe, do mais novo ao mais antigo (a consulta não grava auditoria) */
         get: operations["listTeamAudit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/audit/export.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Auditoria da equipe em CSV, num intervalo de até 366 dias
+         * @description Só o administrador, e só linhas da própria equipe. from e to são dias (AAAA-MM-DD) no fuso da equipe, os dois inclusive. Os filtros opcionais têm os mesmos nomes da rota 25. O arquivo é UTF-8 com BOM, separador ponto e vírgula e fim de linha CRLF. A primeira linha traz as colunas data_hora, ator_id, ator_papel, acao, aluno_id, tipo_objeto, objeto_id e requisicao. data_hora vem no fuso da equipe (AAAA-MM-DD HH:mm:ss). Nenhuma coluna traz meta. Valor que começa com =, +, -, @, tabulação ou retorno de carro sai com apóstrofo na frente. A rota lê em lotes de 1000 linhas e escreve em fluxo; um erro no meio corta o arquivo. Cada exportação grava a ação audit.export na auditoria, com os filtros e sem conteúdo.
+         */
+        get: operations["exportTeamAuditCsv"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1323,7 +1347,7 @@ export interface paths {
         put?: never;
         /**
          * Enviar uma foto (refeição ou álbum)
-         * @description Só o aluno. Corpo multipart/form-data com file (até 10 MB e até 50 milhões de pixels; jpeg, png ou webp) e purpose. A foto de refeição exige health_diary em vigor. O servidor reprocessa a imagem (sem metadados nem local, orientação aplicada, lado maior até 1600 px, sempre jpeg), cifra o arquivo e só então a foto passa a existir. A foto de refeição não leva mealId: o aparelho envia a foto e depois liga a foto à refeição pela entidade meal da sincronização (campo photoId). Foto de refeição sem refeição por mais de 7 dias é apagada. purpose album, angle e takenOn só valem quando as rotas do álbum existirem; até lá album responde 422. Limite: 10 fotos por minuto por usuário.
+         * @description Só o aluno. Corpo multipart/form-data com file (até 10 MB e até 50 milhões de pixels; jpeg, png ou webp) e purpose. A foto de refeição exige health_diary em vigor. O servidor reprocessa a imagem (sem metadados nem local, orientação aplicada, lado maior até 1600 px, sempre jpeg), cifra o arquivo e só então a foto passa a existir. A foto de refeição não leva mealId: o aparelho envia a foto e depois liga a foto à refeição pela entidade meal da sincronização (campo photoId). Foto de refeição sem refeição por mais de 7 dias é apagada. A foto de álbum (HIST-ET-026) exige album em vigor, angle (front, side ou back) e takenOn (dia real, de 2000-01-01 até amanhã, UTC); sem angle ou takenOn, ou com valor inválido, a rota responde 422. A regra de cada finalidade vale só para ela: x-health lista as duas autorizações, e a foto de refeição não exige album nem a de álbum exige health_diary. Limite: 10 fotos por minuto por usuário.
          */
         post: operations["uploadPhoto"];
         delete?: never;
@@ -1387,6 +1411,227 @@ export interface paths {
          * @description Só o aluno dono da foto. Apagar não exige autorização: apagar protege o aluno. A foto deixa de existir para todas as rotas na mesma resposta; a refeição que a usava fica sem foto (photoId nulo), e o arquivo é removido do armazenamento pela fila em seguida.
          */
         delete: operations["deletePhoto"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/athletes/{athleteId}/measurements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Medidas corporais do aluno (dado de saúde), da mais recente para a mais antiga
+         * @description athleteId aceita me (só o aluno). O próprio aluno lê só com a autorização health_diary em vigor. O treinador com vínculo ativo lê só com health e health_diary em vigor, e cada leitura entra no histórico de acesso do aluno. Vale só a autorização concedida na versão vigente do texto. Administrador sem papel de treinador nunca lê medida. from e to filtram measuredOn, inclusive. Ordem: measuredOn, depois a hora em que o servidor recebeu a medida, depois id, tudo decrescente. Pode haver mais de uma medida no mesmo dia. A medida é gravada e apagada pela entidade measurement da sincronização (rota 64).
+         */
+        get: operations["listAthleteMeasurements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/athletes/{athleteId}/album": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Fotos do álbum de evolução do aluno (só os dados da foto, sem imagem)
+         * @description athleteId aceita me (só o aluno). O próprio aluno lê só com a autorização album em vigor. O treinador com vínculo ativo lê só com album e album_coach em vigor, e cada lista entra no histórico de acesso do aluno. Vale só a autorização concedida na versão vigente do texto. Administrador sem papel de treinador nunca lê. A lista traz só fotos ativas e nunca traz link: a imagem abre uma a uma pela rota 89, e cada abertura do treinador também entra no histórico. Ordem: takenOn e depois createdAt, decrescentes.
+         */
+        get: operations["listAthleteAlbum"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/athletes/me/album/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Duas fotos do álbum lado a lado, com as medidas de cada data
+         * @description Só o aluno, com a autorização album em vigor. a e b são fotos ativas do álbum do próprio aluno, diferentes e do mesmo ângulo. Cada lado traz um link de 300 segundos, como o da rota 89, e a medida mais recente do dia da foto. measurements é nulo quando não há medida nesse dia ou quando health_diary não está em vigor.
+         */
+        get: operations["compareAlbumPhotos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/athletes/me/album": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Apagar fotos do álbum, algumas ou todas
+         * @description Só o aluno. ids traz até 100 ids separados por vírgula; sem ids, a rota apaga o álbum inteiro. Apagar não exige autorização: o aluno que revogou album continua podendo apagar. Se algum id não é foto do álbum deste aluno, nada é apagado e a rota responde 404. Foto que já está em apagamento não soma em deleted; por isso repetir a chamada devolve deleted 0. As fotos somem de todas as rotas na mesma resposta, e os arquivos saem do armazenamento pela fila em até 24 horas.
+         */
+        delete: operations["deleteAlbumPhotos"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/athletes/me/body-fat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Estimativa de gordura por foto: desligada nesta versão
+         * @description Responde sempre 403 FEATURE_DISABLED ao aluno: com qualquer corpo, com a chave body_fat_estimate ligada ou desligada e com ou sem a autorização bodyfat. A rota não lê o corpo, não consulta o banco e não chama a IA. Ligar a estimativa exige decisão do dono e parecer jurídico. O aplicativo e a web não chamam esta rota.
+         */
+        post: operations["estimateBodyFat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** As 10 últimas exportações do aluno, da mais nova para a mais antiga */
+        get: operations["listMyExports"];
+        put?: never;
+        /**
+         * Pedir a cópia dos próprios dados
+         * @description Só o aluno, sobre os próprios dados. Na mesma transação a rota grava o pedido queued, a ação export.request na auditoria e o trabalho privacy.export, e responde 202. O arquivo é um ZIP com a pasta dados (JSON), a pasta fotos, manifest.json e leia-me.txt; no servidor ele fica cifrado. Fica pronto em até 24 horas e vale por 48 horas. Até 3 pedidos por dia. Acompanhe pela listagem (GET nesta rota).
+         */
+        post: operations["requestMyExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/exports/{exportId}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link assinado de 300 segundos para baixar a exportação (pede a senha de novo)
+         * @description Só o aluno, para a própria exportação ready. A senha é conferida de novo (L-46): senha vazia ou errada responde 422 e conta no limite de 5 senhas erradas em 15 minutos, junto com as rotas 8 e 101. O link vale 300 segundos e só para quem o pediu. A url é relativa; o aplicativo junta o endereço da API.
+         */
+        post: operations["getMyExportLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/exports/{exportId}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Arquivo ZIP da exportação, pelo link assinado (sem Authorization)
+         * @description Use só a url devolvida pela rota 99, sem o cabeçalho Authorization. A rota confere a assinatura antes de tudo: assinatura, u, exp ou exportId alterados, ausentes ou fora do formato respondem 404, como exportação de outro usuário, vencida, apagada ou ausente e usuário inativo. Só com a assinatura válida a rota diz que o link venceu (410). Cada download grava a ação export.download na auditoria, só com ids. A resposta é o ZIP decifrado.
+         */
+        get: operations["downloadMyExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/deletion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pedir o apagamento da própria conta (pede a senha)
+         * @description Só o aluno. A senha é conferida de novo e conta no limite de 5 senhas erradas em 15 minutos, junto com as rotas 8 e 99. Numa transação a rota grava o pedido queued, passa o usuário a erasing, encerra todas as sessões dele, grava a ação account.erase na auditoria só com ids e enfileira o trabalho privacy.erase. A resposta é 202 e a sessão usada já não vale: a requisição seguinte responde 401. O apagamento alcança banco, arquivos, filas e exportações. Ficam só os registros de autorizações, os aceites de termos, a auditoria, o pedido de apagamento e o custo de IA, com identificadores e datas (L-8, L-42).
+         */
+        post: operations["requestMyAccountDeletion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/access-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Quem acessou os dados de saúde e as fotos do aluno
+         * @description Só o aluno, sobre os próprios dados. A lista traz as ações access.* da auditoria em que o aluno é o titular, da mais nova para a mais antiga (occurredAt e depois id). actorName é o nome de quem acessou; quando essa pessoa foi apagada, vem "Usuário apagado". actorRole é coach quando o ator tem o papel de treinador, senão admin. scope: health para leitura de dado de saúde, photo para foto de refeição, album para foto do álbum, other para o resto. Nenhum item traz meta nem id de foto. A consulta não grava registro de acesso.
+         */
+        get: operations["listMyAccessHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/privacy/notice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Aviso de privacidade (sem login)
+         * @description Pública: sem Authorization e sem equipe. Traz a versão do aviso, o contato de privacidade, as seções do texto e os seis tipos de autorização com os mesmos textos da tela de autorizações. O aplicativo guarda a última cópia para mostrar sem internet.
+         */
+        get: operations["getPrivacyNotice"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -3596,6 +3841,208 @@ export interface components {
             /** @description Troca a descrição da refeição. Ausente: a descrição fica como está. */
             description?: string;
         };
+        MeasurementDto: {
+            /**
+             * Format: uuid
+             * @description Id da medida, criado no aparelho (entidade measurement).
+             */
+            id: string;
+            /**
+             * Format: date
+             * @description Dia da medida (AAAA-MM-DD).
+             */
+            measuredOn: string;
+            /** @description Peso em kg, com 1 casa. */
+            weightKg: number;
+            /** @description Circunferência em cm, com 1 casa. Nulo: não medida. */
+            waistCm: number | null;
+            /** @description Circunferência em cm, com 1 casa. Nulo: não medida. */
+            hipCm: number | null;
+            /** @description Circunferência em cm, com 1 casa. Nulo: não medida. */
+            chestCm: number | null;
+            /** @description Circunferência em cm, com 1 casa. Nulo: não medida. */
+            armCm: number | null;
+            /** @description Circunferência em cm, com 1 casa. Nulo: não medida. */
+            thighCm: number | null;
+            rev: number;
+            /**
+             * Format: date-time
+             * @description Hora em que o servidor gravou a medida pela primeira vez.
+             */
+            createdAt: string;
+        };
+        MeasurementsPage: {
+            items: components["schemas"]["MeasurementDto"][];
+            nextCursor: string | null;
+        };
+        /** @description data da entidade measurement. Gravar exige health_diary em vigor (texto vigente); sem ela: CONSENT_REQUIRED e nada é gravado. Apagar (deleted true) não exige autorização e remove a linha, sem lápide. Id de outro aluno ou de outra equipe: ID_CONFLICT. */
+        SyncMeasurementData: {
+            /**
+             * Format: date
+             * @description Dia real, de 2000-01-01 até amanhã (UTC). Data inexistente, anterior ou futura: VALIDATION.
+             */
+            measuredOn: string;
+            /** @description O servidor arredonda a 1 casa. */
+            weightKg: number;
+            /** @description O servidor arredonda a 1 casa. Nulo: não medida. */
+            waistCm: number | null;
+            /** @description O servidor arredonda a 1 casa. Nulo: não medida. */
+            hipCm: number | null;
+            /** @description O servidor arredonda a 1 casa. Nulo: não medida. */
+            chestCm: number | null;
+            /** @description O servidor arredonda a 1 casa. Nulo: não medida. */
+            armCm: number | null;
+            /** @description O servidor arredonda a 1 casa. Nulo: não medida. */
+            thighCm: number | null;
+        };
+        AlbumPhotoDto: {
+            /**
+             * Format: uuid
+             * @description Abra a imagem pela rota 89.
+             */
+            photoId: string;
+            /** @enum {string} */
+            angle: "front" | "side" | "back";
+            /**
+             * Format: date
+             * @description Dia da foto (AAAA-MM-DD).
+             */
+            takenOn: string;
+            width: number;
+            height: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        AlbumPage: {
+            items: components["schemas"]["AlbumPhotoDto"][];
+            nextCursor: string | null;
+        };
+        CompareSideDto: {
+            /** Format: uuid */
+            photoId: string;
+            /** Format: date */
+            takenOn: string;
+            /** @enum {string} */
+            angle: "front" | "side" | "back";
+            /** @description Link de 300 segundos, como o da rota 89. */
+            link: components["schemas"]["PhotoLinkResponse"];
+            /** @description A medida mais recente do dia da foto. Nulo sem medida nesse dia ou sem health_diary em vigor. */
+            measurements: components["schemas"]["MeasurementDto"] | null;
+        };
+        AlbumCompareResponse: {
+            a: components["schemas"]["CompareSideDto"];
+            b: components["schemas"]["CompareSideDto"];
+        };
+        DeleteAlbumResponse: {
+            /** @description Quantas fotos passaram a ser apagadas nesta chamada. */
+            deleted: number;
+        };
+        /** @description Pelo menos um de name, email e birthDate. */
+        UpdateMeRequest: {
+            name?: string;
+            /** Format: email */
+            email?: string;
+            /**
+             * Format: date
+             * @description Só para aluno.
+             */
+            birthDate?: string;
+            /** @description Obrigatória para mudar email ou birthDate. */
+            currentPassword?: string;
+        };
+        RequestExportResponse: {
+            /** Format: uuid */
+            exportId: string;
+        };
+        ExportDto: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description queued e running: em preparo. ready: pronta para baixar até expiresAt. failed: falhou (failureCode diz o motivo). expired e deleted: venceu, e o arquivo saiu do servidor.
+             * @enum {string}
+             */
+            status: "queued" | "running" | "ready" | "failed" | "expired" | "deleted";
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Só em ready (e depois): 48 horas depois de ficar pronta.
+             */
+            expiresAt: string | null;
+            /** @description Tamanho do arquivo, só depois de pronta. */
+            bytes: number | null;
+            /** @description Só em failed: EXPORT_TOO_LARGE (passou de 300 MB), ACCOUNT_ERASING (o apagamento da conta começou), STUCK (o preparo parou três vezes) ou o nome da etapa que falhou. */
+            failureCode: string | null;
+        };
+        ExportsResponse: {
+            /** @description As 10 últimas, da mais nova para a mais antiga. */
+            items: components["schemas"]["ExportDto"][];
+        };
+        PasswordRequest: {
+            /** @description A senha atual do usuário. */
+            password: string;
+        };
+        ExportLinkResponse: {
+            /** @description Caminho relativo da rota 100, já assinado. */
+            url: string;
+            /**
+             * Format: date-time
+             * @description Fim da validade do link: 300 segundos depois do pedido.
+             */
+            expiresAt: string;
+        };
+        RequestDeletionResponse: {
+            /** Format: uuid */
+            deletionId: string;
+        };
+        AccessEventDto: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: date-time
+             * @description Quando o acesso aconteceu.
+             */
+            at: string;
+            /** @description Nome de quem acessou; "Usuário apagado" quando a pessoa foi apagada. */
+            actorName: string;
+            /** @enum {string} */
+            actorRole: "coach" | "admin";
+            /** @enum {string} */
+            action: "access.health_read" | "access.photo_view";
+            /**
+             * @description health: dado de saúde. photo: foto de refeição. album: foto do álbum. other: outro acesso.
+             * @enum {string}
+             */
+            scope: "health" | "photo" | "album" | "other";
+        };
+        AccessHistoryPage: {
+            items: components["schemas"]["AccessEventDto"][];
+            nextCursor: string | null;
+        };
+        NoticeDto: {
+            /** @description Versão do aviso (PRIVACY_NOTICE_VERSION). */
+            version: string;
+            /**
+             * Format: date
+             * @description Dia da versão do texto (AAAA-MM-DD).
+             */
+            updatedAt: string;
+            contact: {
+                name: string;
+                email: string;
+            };
+            sections: {
+                title: string;
+                body: string;
+            }[];
+            /** @description Os seis tipos de autorização, nesta ordem, com os textos da tela de autorizações. */
+            consents: {
+                /** @enum {string} */
+                kind: "health" | "health_diary" | "meal_ai" | "album" | "album_coach" | "bodyfat";
+                label: string;
+                description: string;
+            }[];
+        };
     };
     responses: never;
     parameters: never;
@@ -3804,6 +4251,86 @@ export interface operations {
                 };
             };
             /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    /** @description Segundos até poder tentar de novo. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    updateMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMeRequest"];
+            };
+        };
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeResponse"];
+                };
+            };
+            /** @description VALIDATION_FAILED (corpo fora do formato: campo a mais, nenhum campo para mudar, nome fora de 1 a 120 caracteres, e-mail ou data mal escritos) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description EMAIL_IN_USE (o e-mail já é de outro usuário, desta equipe ou de outra) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description PASSWORD_INVALID (currentPassword ausente ou errada ao mudar e-mail ou data de nascimento), AGE_UNDER_18 (a data dá menos de 18 anos; nada é gravado) ou VALIDATION_FAILED (birthDate enviado por quem não é aluno) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED (5 senhas erradas em 15 minutos, somando as rotas 8, 99 e 101, ou limite comum de pedidos; Retry-After diz quando tentar de novo) */
             429: {
                 headers: {
                     /** @description Segundos até poder tentar de novo. */
@@ -5415,6 +5942,94 @@ export interface operations {
                 };
             };
             /** @description VALIDATION_FAILED (from depois de to, ou intervalo maior que 366 dias) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    /** @description Segundos até poder tentar de novo. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    exportTeamAuditCsv: {
+        parameters: {
+            query: {
+                /** @description Primeiro dia (AAAA-MM-DD), no fuso da equipe. */
+                from: string;
+                /** @description Último dia (AAAA-MM-DD), no fuso da equipe, inclusive. */
+                to: string;
+                actorId?: string;
+                subjectId?: string;
+                action?: "auth.login" | "auth.login_failed" | "auth.logout" | "auth.password_reset" | "user.role_change" | "user.disable" | "link.change" | "invite.create" | "invite.accept" | "week.approve" | "week.change_decision" | "consent.grant" | "consent.decline" | "consent.revoke" | "access.health_read" | "access.photo_view" | "export.request" | "export.download" | "account.erase" | "flag.change" | "authz.denied" | "ai.call" | "team.update";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description o arquivo CSV, em fluxo */
+            200: {
+                headers: {
+                    /** @description attachment; filename="auditoria-<from>-<to>.csv". */
+                    "Content-Disposition"?: string;
+                    /** @description private, no-store. */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description VALIDATION_FAILED (from ou to ausentes ou mal escritos, actorId ou subjectId que não são uuid, ou ação desconhecida) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FORBIDDEN (o papel do usuário não pode usar esta rota) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description VALIDATION_FAILED (to antes de from, ou intervalo maior que 366 dias) */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -10655,7 +11270,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            /** @description CONSENT_REQUIRED (a foto de refeição exige health_diary em vigor; vale só a autorização concedida na versão vigente do texto; details traz kinds com as que faltam) ou FORBIDDEN (papel ou vínculo não permitem) */
+            /** @description CONSENT_REQUIRED (a foto de refeição exige health_diary em vigor; a foto de álbum, album em vigor; vale só a autorização concedida na versão vigente do texto; details traz kinds com as que faltam) ou FORBIDDEN (papel ou vínculo não permitem) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -10932,6 +11547,940 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    /** @description Segundos até poder tentar de novo. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listAthleteMeasurements: {
+        parameters: {
+            query?: {
+                /** @description Primeiro dia (AAAA-MM-DD), inclusive. */
+                from?: string;
+                /** @description Último dia (AAAA-MM-DD), inclusive. */
+                to?: string;
+                /** @description Valor de nextCursor da página anterior. */
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description UUID do aluno, ou "me" para o próprio aluno. Outro texto devolve 404. */
+                athleteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeasurementsPage"];
+                };
+            };
+            /** @description VALIDATION_FAILED (from, to ou cursor mal escritos, ou limit fora de 1 a 100) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description CONSENT_REQUIRED (o próprio aluno lê com health_diary em vigor; o treinador vinculado, com health e health_diary em vigor; vale só a autorização concedida na versão vigente do texto; details traz kinds com as que faltam) ou FORBIDDEN (papel ou vínculo não permitem) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description NOT_FOUND (aluno inexistente, de outra equipe, sem vínculo ativo com o treinador ou id mal escrito; corpo igual em todos os casos) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description VALIDATION_FAILED (from depois de to) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    /** @description Segundos até poder tentar de novo. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listAthleteAlbum: {
+        parameters: {
+            query?: {
+                /** @description Valor de nextCursor da página anterior. */
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description UUID do aluno, ou "me" para o próprio aluno. Outro texto devolve 404. */
+                athleteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlbumPage"];
+                };
+            };
+            /** @description VALIDATION_FAILED (cursor mal escrito, ou limit fora de 1 a 100) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description CONSENT_REQUIRED (o próprio aluno lê com album em vigor; o treinador vinculado, com album e album_coach em vigor; vale só a autorização concedida na versão vigente do texto; details traz kinds com as que faltam) ou FORBIDDEN (papel ou vínculo não permitem) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description NOT_FOUND (aluno inexistente, de outra equipe, sem vínculo ativo com o treinador ou id mal escrito; corpo igual em todos os casos) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    /** @description Segundos até poder tentar de novo. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    compareAlbumPhotos: {
+        parameters: {
+            query: {
+                /** @description Primeira foto do álbum. */
+                a: string;
+                /** @description Segunda foto do álbum. */
+                b: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlbumCompareResponse"];
+                };
+            };
+            /** @description VALIDATION_FAILED (a ou b ausentes ou que não são uuid) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description CONSENT_REQUIRED (o aluno precisa de album em vigor; o treinador não usa esta rota; vale só a autorização concedida na versão vigente do texto; details traz kinds com as que faltam) ou FORBIDDEN (papel ou vínculo não permitem) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description NOT_FOUND (foto inexistente, em apagamento, de refeição, de outro aluno ou de outra equipe; corpo igual em todos os casos) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description COMPARE_INVALID (a e b são a mesma foto ou têm ângulos diferentes) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    /** @description Segundos até poder tentar de novo. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    deleteAlbumPhotos: {
+        parameters: {
+            query?: {
+                /** @description Ids das fotos do álbum, separados por vírgula (até 100). Ausente: todas as fotos do álbum. */
+                ids?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description fotos marcadas para apagar */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeleteAlbumResponse"];
+                };
+            };
+            /** @description VALIDATION_FAILED (ids fora do formato ou com mais de 100 ids) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FORBIDDEN (o papel do usuário não pode usar esta rota) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description NOT_FOUND (algum id é de foto inexistente, de refeição, de outro aluno ou de outra equipe; nada foi apagado) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    /** @description Segundos até poder tentar de novo. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    estimateBodyFat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": unknown;
+            };
+        };
+        responses: {
+            /** @description nunca acontece nesta versão */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FEATURE_DISABLED (sempre, para o aluno) ou FORBIDDEN (só o aluno chega à rota) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    /** @description Segundos até poder tentar de novo. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listMyExports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportsResponse"];
+                };
+            };
+            /** @description AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FORBIDDEN (o papel do usuário não pode usar esta rota) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    /** @description Segundos até poder tentar de novo. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    requestMyExport: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID novo por ação. Repetir a chave com o mesmo corpo devolve a resposta guardada por 24 horas. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["EmptyBody"];
+            };
+        };
+        responses: {
+            /** @description pedido criado e enfileirado */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestExportResponse"];
+                };
+            };
+            /** @description VALIDATION_FAILED (corpo com campo) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FORBIDDEN (o papel do usuário não pode usar esta rota) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description CONFLICT (já existe uma exportação em preparo) ou IDEMPOTENCY_IN_PROGRESS (a mesma chave ainda está em execução) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description VALIDATION_FAILED (cabeçalho Idempotency-Key ausente ou fora do formato uuid) ou IDEMPOTENCY_KEY_REUSED (a chave já foi usada com outro corpo) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED (mais de 3 pedidos hoje, ou limite comum de pedidos; Retry-After diz quando tentar de novo) */
+            429: {
+                headers: {
+                    /** @description Segundos até poder tentar de novo. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getMyExportLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exportId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportLinkResponse"];
+                };
+            };
+            /** @description VALIDATION_FAILED (exportId que não é uuid, ou corpo sem password ou com campo a mais) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FORBIDDEN (o papel do usuário não pode usar esta rota) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description NOT_FOUND (exportação inexistente, de outro usuário ou de outra equipe; corpo igual em todos os casos) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description CONFLICT (a exportação não está ready: em preparo, falhou, venceu ou foi apagada) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description PASSWORD_INVALID (senha vazia ou errada; nenhum link é emitido) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED (5 senhas erradas em 15 minutos, somando as rotas 8, 99 e 101, ou limite comum de pedidos; Retry-After diz quando tentar de novo) */
+            429: {
+                headers: {
+                    /** @description Segundos até poder tentar de novo. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    downloadMyExport: {
+        parameters: {
+            query: {
+                /** @description Fim da validade, em segundos desde 1970 (UTC). */
+                exp: string;
+                /** @description Equipe e usuário que pediram o link: "<tenantId>.<userId>". */
+                u: string;
+                /** @description Assinatura do link (HMAC-SHA256 em hexadecimal). */
+                sig: string;
+            };
+            header?: never;
+            path: {
+                exportId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description o arquivo */
+            200: {
+                headers: {
+                    /** @description attachment; filename="meus-dados.zip". */
+                    "Content-Disposition"?: string;
+                    /** @description private, no-store. */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
+                };
+            };
+            /** @description NOT_FOUND (assinatura inválida, link alterado, exportação inexistente, de outro usuário, vencida ou apagada, ou usuário inativo; corpo igual em todos os casos) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description LINK_EXPIRED (o link venceu; peça outro pela rota 99) */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    /** @description Segundos até poder tentar de novo. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    requestMyAccountDeletion: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID novo por ação. Repetir a chave com o mesmo corpo devolve a resposta guardada por 24 horas. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description pedido aceito; a conta já não entra */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestDeletionResponse"];
+                };
+            };
+            /** @description VALIDATION_FAILED (corpo sem password ou com campo a mais) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FORBIDDEN (treinador e administrador não apagam a conta por esta rota) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description CONFLICT (já existe um pedido de apagamento aberto) ou IDEMPOTENCY_IN_PROGRESS (a mesma chave ainda está em execução) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description PASSWORD_INVALID (senha vazia ou errada; nada muda), VALIDATION_FAILED (cabeçalho Idempotency-Key ausente ou fora do formato uuid) ou IDEMPOTENCY_KEY_REUSED (a chave já foi usada com outro corpo) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED (5 senhas erradas em 15 minutos, somando as rotas 8, 99 e 101, ou limite comum de pedidos; Retry-After diz quando tentar de novo) */
+            429: {
+                headers: {
+                    /** @description Segundos até poder tentar de novo. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listMyAccessHistory: {
+        parameters: {
+            query?: {
+                /** @description Valor de nextCursor da página anterior. */
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessHistoryPage"];
+                };
+            };
+            /** @description VALIDATION_FAILED (cursor mal escrito, ou limit fora de 1 a 100) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FORBIDDEN (o papel do usuário não pode usar esta rota) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    /** @description Segundos até poder tentar de novo. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getPrivacyNotice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    /** @description public, max-age=300. */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoticeDto"];
                 };
             };
             /** @description RATE_LIMITED */
