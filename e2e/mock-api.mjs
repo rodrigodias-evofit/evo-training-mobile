@@ -7,6 +7,7 @@ import { emptyWeek, weekScenario } from './mock-week.mjs';
 import { extendTraining, handleTraining, registerEntity, registerPackSection } from './mock-training.mjs';
 import { applyWodResult, handleWod, wodPackSection } from './mock-wod.mjs';
 import { handleMeasurements, measurementEntity } from './mock-measurements.mjs'; // HIST-ET-025
+import { handleAlbum } from './mock-album.mjs'; // HIST-ET-026: rotas 93 a 96
 
 // WOD do aluno (HIST-ET-022): a seção do pacote e a entidade do lote entram pelos registros do treino.
 registerPackSection(wodPackSection);
@@ -198,6 +199,7 @@ createServer(async (req, res) => {
   const findSession = (r) => sessions.find(({ token }) => r.headers.authorization === `Bearer ${token}`) ?? null;
   if (await handleWod(req, res, { readJson, sessionOf: findSession })) return;
   if (await handleMeals(req, res, { readJson, readBody, sessionOf: findSession })) return; // HIST-ET-023
+  if (await handleAlbum(req, res, { readJson, sessionOf: findSession })) return; // HIST-ET-026
   if (await handleMeasurements(req, res, { readJson, sessionOf: findSession, diary })) return; // HIST-ET-025
   if (await handleTraining(req, res, { readJson, sessionOf: findSession, setWeek: (email, week) => weeks.set(email, week) })) return;
   if (req.method === 'OPTIONS') return send(204);
