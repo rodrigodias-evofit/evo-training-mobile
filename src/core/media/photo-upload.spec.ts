@@ -39,6 +39,8 @@ describe('rotas 88 e 89 no aparelho', () => {
       [() => HttpResponse.json({ error: { code: 'STORAGE_UNAVAILABLE' } }, { status: 503 }), 'storage'],
       [() => HttpResponse.json({ error: { code: 'FILE_TOO_LARGE' } }, { status: 413 }), 'too_large'],
       [() => HttpResponse.json({ error: { code: 'CONSENT_REQUIRED' } }, { status: 403 }), 'consent'],
+      [() => HttpResponse.json({ error: { code: 'PHOTO_LIMIT_REACHED', details: [{ purpose: 'meal', limit: 2000 }] } }, { status: 409 }), 'limit'],
+      [() => HttpResponse.json({ error: { code: 'CONFLICT' } }, { status: 409 }), 'error'],
       [() => HttpResponse.error(), 'offline'],
     ] as const) {
       server.use(http.post(`${API}/v1/athletes/me/photos`, reply));
@@ -60,6 +62,9 @@ describe('rotas 88 e 89 no aparelho', () => {
       { purpose: 'album', angle: 'front', takenOn: '2027-01-10', name: 'foto.jpg' },
       { purpose: 'meal', angle: null, takenOn: null, name: 'refeicao.jpg' },
     ]);
+    server.use(http.post(`${API}/v1/athletes/me/photos`, () =>
+      HttpResponse.json({ error: { code: 'PHOTO_LIMIT_REACHED', details: [{ purpose: 'album', limit: 200 }] } }, { status: 409 })));
+    expect(await api.upload(photo, { angle: 'front', takenOn: '2027-01-10' })).toEqual({ ok: false, reason: 'limit' });
   });
 
   it('link: junta o endereço da API ao caminho da rota 90; outro endereço nunca vira imagem', async () => {

@@ -32,7 +32,7 @@ type PhotoState =
   | { kind: 'uploaded'; photoId: string; photo: ProcessedPhoto };
 
 const failureText: Partial<Record<PhotoFailure, string>> = {
-  too_large: t.photoTooLarge, type: t.photoType, rate: t.photoRate, consent: t.consentHeld, offline: messages.state.offline,
+  too_large: t.photoTooLarge, type: t.photoType, rate: t.photoRate, consent: t.consentHeld, offline: messages.state.offline, limit: t.photoLimit,
 };
 
 /** Foto da refeição aberta pelo link de 300 s (rota 89). Sem internet, só o aviso. */
@@ -75,6 +75,7 @@ interface MealFormProps {
  * Nova refeição e edição. Salvar grava no aparelho e na fila (funciona sem internet).
  * A foto precisa de internet: ela é reduzida no aparelho, enviada pela rota 88 e só então a refeição leva o `photoId`.
  * Se o envio da foto falha, o formulário continua preenchido, com "Tentar de novo" e "Salvar sem foto".
+ * No teto de fotos (`limit`), "Tentar de novo" some: o mesmo envio falharia de novo até o aluno apagar uma foto.
  */
 export function MealFormScreen({ meal, deps, isAthlete, onDone, onConsent, now = Date.now }: MealFormProps) {
   const sync = useSync();
@@ -84,6 +85,7 @@ export function MealFormScreen({ meal, deps, isAthlete, onDone, onConsent, now =
   const [photo, setPhoto] = useState<PhotoState>(meal?.photoId ? { kind: 'existing', photoId: meal.photoId } : { kind: 'none' });
   const [status, setStatus] = useState<'idle' | 'photo' | 'saving' | 'failed'>('idle');
   const [failure, setFailure] = useState<string | null>(null);
+  const [retryable, setRetryable] = useState(true);
   const [asking, setAsking] = useState(false);
   const record = sync?.record;
   const pack = sync?.pack ?? null;
@@ -134,6 +136,7 @@ export function MealFormScreen({ meal, deps, isAthlete, onDone, onConsent, now =
         const answer = await deps.photos.upload(photo.photo);
         if (!answer.ok) {
           setFailure(failureText[answer.reason] ?? null);
+          setRetryable(answer.reason !== 'limit');
           return setStatus('failed');
         }
         setPhoto({ kind: 'uploaded', photoId: answer.photo.id, photo: photo.photo });
@@ -142,6 +145,7 @@ export function MealFormScreen({ meal, deps, isAthlete, onDone, onConsent, now =
       return await store(photo.kind === 'none' ? null : photo.photoId);
     } catch {
       setFailure(messages.state.error);
+      setRetryable(true);
       setStatus('failed');
     } finally {
       setStatus((s) => (s === 'saving' ? 'idle' : s));
@@ -190,8 +194,8 @@ export function MealFormScreen({ meal, deps, isAthlete, onDone, onConsent, now =
         <View role="alert" style={styles.box}>
           <Notice>{t.photoFailed}</Notice>
           {failure ? <Notice>{failure}</Notice> : null}
-          <Button label={t.photoRetry} onPress={() => void save()} />
-          <Button variant="secondary" label={t.photoSkip} onPress={() => void save(false)} />
+          {retryable ? <Button label={t.photoRetry} onPress={() => void save()} /> : null}
+          <Button variant={retryable ? 'secondary' : 'primary'} label={t.photoSkip} onPress={() => void save(false)} />
         </View>
       ) : (
         <>

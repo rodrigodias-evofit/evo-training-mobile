@@ -126,7 +126,8 @@ function board(wodId, athleteId) {
       const entries = rows.filter(({ data }) => data.scale === scale && data.resultKind === resultKind)
         .toSorted((a, b) => (resultKind === 'time' ? a.data.timeMs - b.data.timeMs : resultKind === 'load' ? b.data.loadKg - a.data.loadKg : b.data.rounds - a.data.rounds || b.data.extraReps - a.data.extraReps))
         .map(({ athleteId: who, data }, i) => ({
-          position: i + 1, athleteId: who, athleteName: who === athleteId ? 'Aluno Exemplo' : others.get(who)?.name ?? null, isMe: who === athleteId,
+          // O aluno recebe o próprio id e null nas linhas dos colegas (contrato do quadro).
+          position: i + 1, athleteId: who === athleteId ? who : null, athleteName: who === athleteId ? 'Aluno Exemplo' : others.get(who)?.name ?? null, isMe: who === athleteId,
           timeMs: data.timeMs, rounds: data.rounds, extraReps: data.extraReps, loadKg: data.loadKg, performedAt: data.performedAt,
         }));
       if (entries.length > 0) groups.push({ scale, resultKind, entries });

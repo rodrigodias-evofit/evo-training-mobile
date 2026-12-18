@@ -561,6 +561,23 @@ describe('telas do álbum (critérios 12 e 14)', () => {
       expect(handlers.onDone).not.toHaveBeenCalled();
     });
 
+    it('teto de fotos (409 PHOTO_LIMIT_REACHED): avisa para apagar uma foto e desliga o envio, sem "Tentar de novo"', async () => {
+      const { deps: d, uploads } = deps({ ok: false, reason: 'limit' });
+      render(form(d));
+      fireEvent.click(await screen.findByRole('radio', { name: t.angles.front }));
+      fireEvent.click(screen.getByRole('button', { name: t.camera }));
+      expect(await screen.findByText(t.photoReady)).toBeTruthy();
+      await settle();
+      press(t.send);
+      expect(await screen.findByText('Você chegou ao limite de fotos. Apague uma foto para enviar outra.')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: t.retry })).toBeNull();
+      expect(screen.getByRole('button', { name: t.send }).getAttribute('aria-disabled')).toBe('true');
+      press(t.send);
+      await settle();
+      expect(uploads).toHaveLength(1);
+      expect(handlers.onDone).not.toHaveBeenCalled();
+    });
+
     it('sem internet: câmera, galeria e enviar desligados, com o motivo', async () => {
       online = false;
       const { deps: d } = deps({ ok: true, photo: dto() });

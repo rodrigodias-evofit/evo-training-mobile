@@ -315,7 +315,10 @@ export interface paths {
         /** Convites da equipe com o estado de cada um */
         get: operations["listInvites"];
         put?: never;
-        /** Convidar administrador, treinador ou aluno (envia o e-mail; a resposta nunca traz o token) */
+        /**
+         * Convidar administrador, treinador ou aluno (envia o e-mail; a resposta nunca traz o token)
+         * @description Criar e reenviar somam no teto de 50 convites por equipe em 24 horas (429 INVITE_LIMIT_REACHED).
+         */
         post: operations["createInvite"];
         delete?: never;
         options?: never;
@@ -332,7 +335,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reenviar convite: revoga o aberto e cria outro */
+        /**
+         * Reenviar convite: revoga o aberto e cria outro
+         * @description O primeiro reenvio sai na hora (por exemplo, depois de MAIL_FAILED). Reenviar de novo o convite do mesmo e-mail exige 60 segundos desde o último reenvio (429 INVITE_RESEND_TOO_SOON). Criar e reenviar somam no teto de 50 convites por equipe em 24 horas (429 INVITE_LIMIT_REACHED).
+         */
         post: operations["resendInvite"];
         delete?: never;
         options?: never;
@@ -434,7 +440,7 @@ export interface paths {
         };
         /**
          * Auditoria da equipe em CSV, num intervalo de até 366 dias
-         * @description Só o administrador, e só linhas da própria equipe. from e to são dias (AAAA-MM-DD) no fuso da equipe, os dois inclusive. Os filtros opcionais têm os mesmos nomes da rota 25. O arquivo é UTF-8 com BOM, separador ponto e vírgula e fim de linha CRLF. A primeira linha traz as colunas data_hora, ator_id, ator_papel, acao, aluno_id, tipo_objeto, objeto_id e requisicao. data_hora vem no fuso da equipe (AAAA-MM-DD HH:mm:ss). Nenhuma coluna traz meta. Valor que começa com =, +, -, @, tabulação ou retorno de carro sai com apóstrofo na frente. A rota lê em lotes de 1000 linhas e escreve em fluxo; um erro no meio corta o arquivo. Cada exportação grava a ação audit.export na auditoria, com os filtros e sem conteúdo.
+         * @description Só o administrador, e só linhas da própria equipe. from e to são dias (AAAA-MM-DD) no fuso da equipe, os dois inclusive. Os filtros opcionais têm os mesmos nomes da rota 25. O arquivo é UTF-8 com BOM, separador ponto e vírgula e fim de linha CRLF. A primeira linha traz as colunas data_hora, ator_id, ator_papel, acao, aluno_id, tipo_objeto, objeto_id e requisicao. data_hora vem no fuso da equipe (AAAA-MM-DD HH:mm:ss). Nenhuma coluna traz meta. Valor que começa com =, +, -, @, tabulação ou retorno de carro sai com apóstrofo na frente. A rota lê em lotes de 1000 linhas e escreve em fluxo; um erro no meio corta o arquivo. Cada exportação grava a ação audit.export na auditoria, com os filtros e sem conteúdo. Limites: um arquivo por equipe de cada vez (409 AUDIT_EXPORT_BUSY enquanto outro estiver saindo) e até 10 arquivos por administrador por hora (429 RATE_LIMITED). O pedido recusado não grava audit.export.
          */
         get: operations["exportTeamAuditCsv"];
         put?: never;
@@ -905,7 +911,7 @@ export interface paths {
         put?: never;
         /**
          * Aprovar e publicar a versão (revalida tudo no servidor, arquiva a anterior)
-         * @description Enquanto a geração por IA estiver em queued ou running (campo generation do WeekVersionDto), a versão não aceita alteração e a rota responde WEEK_GENERATING. Só o treinador com vínculo aprova; nunca o sistema nem o aluno. Uma transação: revalida com as regras do motor, grava o resumo de mudanças, arquiva a versão publicada anterior da semana, publica esta e pede o PDF. Ordem das recusas: 404, WEEK_NOT_EDITABLE, WEEK_GENERATING, RESTRICTION_CONFIRM_REQUIRED, WEEK_RULE_VIOLATION (erro que não é R12), WEEK_PENDING_CHANGES (só R12), WARNING_NOT_CONFIRMED. Em toda recusa nada muda no banco. RESTRICTION_CONFIRM_REQUIRED vale quando o aluno não tem autorização health vigente e a versão ainda não tem restrictionConfirmedAt e o corpo não traz restrictionConfirmed true (o campo restrictionConfirmRequired da rota 52 diz de antemão). Violações ligadas a lesão (R03, R04 com reason intent) só aparecem em details com autorização health vigente. warningsAck guarda só os avisos que apareceram e foram confirmados. O aluno passa a ver a semana na hora; deliveredAt só é preenchido depois do PDF pronto.
+         * @description Enquanto a geração por IA estiver em queued ou running (campo generation do WeekVersionDto), a versão não aceita alteração e a rota responde WEEK_GENERATING. Só o treinador com vínculo aprova; nunca o sistema nem o aluno. Uma transação: revalida com as regras do motor, grava o resumo de mudanças, arquiva a versão publicada anterior da semana, publica esta e pede o PDF. Ordem das recusas: 404, WEEK_NOT_EDITABLE, WEEK_GENERATING, 404 do aluno desativado, RESTRICTION_CONFIRM_REQUIRED, WEEK_RULE_VIOLATION (erro que não é R12), WEEK_PENDING_CHANGES (só R12), WARNING_NOT_CONFIRMED. Em toda recusa nada muda no banco. Aluno desativado (status disabled) responde NOT_FOUND, como a criação da semana (rota 48): nada é publicado e nenhum PDF é pedido. RESTRICTION_CONFIRM_REQUIRED vale quando o aluno não tem autorização health vigente e a versão ainda não tem restrictionConfirmedAt e o corpo não traz restrictionConfirmed true (o campo restrictionConfirmRequired da rota 52 diz de antemão). Violações ligadas a lesão (R03, R04 com reason intent) só aparecem em details com autorização health vigente. warningsAck guarda só os avisos que apareceram e foram confirmados. O aluno passa a ver a semana na hora; deliveredAt só é preenchido depois do PDF pronto.
          */
         post: operations["approveWeekVersion"];
         delete?: never;
@@ -1208,7 +1214,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Quadro de resultados: Rx antes de escalado. O treinador vê todos com nome; o aluno vê o próprio e quem ativou aparecer no quadro */
+        /** Quadro de resultados: Rx antes de escalado. O treinador vê todos com nome; o aluno vê o próprio e quem ativou aparecer no quadro, sem o id dos colegas */
         get: operations["getWodBoard"];
         put?: never;
         post?: never;
@@ -1353,7 +1359,7 @@ export interface paths {
         put?: never;
         /**
          * Enviar uma foto (refeição ou álbum)
-         * @description Só o aluno. Corpo multipart/form-data com file (até 10 MB e até 50 milhões de pixels; jpeg, png ou webp) e purpose. A foto de refeição exige health_diary em vigor. O servidor reprocessa a imagem (sem metadados nem local, orientação aplicada, lado maior até 1600 px, sempre jpeg), cifra o arquivo e só então a foto passa a existir. A foto de refeição não leva mealId: o aparelho envia a foto e depois liga a foto à refeição pela entidade meal da sincronização (campo photoId). Foto de refeição sem refeição por mais de 7 dias é apagada. A foto de álbum (HIST-ET-026) exige album em vigor, angle (front, side ou back) e takenOn (dia real, de 2000-01-01 até amanhã, UTC); sem angle ou takenOn, ou com valor inválido, a rota responde 422. A regra de cada finalidade vale só para ela: x-health lista as duas autorizações, e a foto de refeição não exige album nem a de álbum exige health_diary. Limite: 10 fotos por minuto por usuário.
+         * @description Só o aluno. Corpo multipart/form-data com file (até 10 MB e até 50 milhões de pixels; jpeg, png ou webp) e purpose. A foto de refeição exige health_diary em vigor. O servidor reprocessa a imagem (sem metadados nem local, orientação aplicada, lado maior até 1600 px, sempre jpeg), cifra o arquivo e só então a foto passa a existir. A foto de refeição não leva mealId: o aparelho envia a foto e depois liga a foto à refeição pela entidade meal da sincronização (campo photoId). Foto de refeição sem refeição por mais de 7 dias é apagada. A foto de álbum (HIST-ET-026) exige album em vigor, angle (front, side ou back) e takenOn (dia real, de 2000-01-01 até amanhã, UTC); sem angle ou takenOn, ou com valor inválido, a rota responde 422. A regra de cada finalidade vale só para ela: x-health lista as duas autorizações, e a foto de refeição não exige album nem a de álbum exige health_diary. Limite: 10 fotos por minuto por usuário. Teto por aluno: 200 fotos de álbum e 2000 fotos de refeição guardadas (contam as pendentes e as ativas). No teto, a rota responde 409 PHOTO_LIMIT_REACHED; apagar uma foto libera a vaga.
          */
         post: operations["uploadPhoto"];
         delete?: never;
@@ -1887,7 +1893,7 @@ export interface components {
             /** Format: date-time */
             occurredAt: string;
             /** @enum {string} */
-            action: "auth.login" | "auth.login_failed" | "auth.logout" | "auth.password_reset" | "user.role_change" | "user.disable" | "link.change" | "invite.create" | "invite.accept" | "week.approve" | "week.change_decision" | "consent.grant" | "consent.decline" | "consent.revoke" | "access.health_read" | "access.photo_view" | "export.request" | "export.download" | "account.erase" | "flag.change" | "authz.denied" | "ai.call" | "team.update" | "audit.export";
+            action: "auth.login" | "auth.login_failed" | "auth.logout" | "auth.password_reset" | "user.role_change" | "user.disable" | "link.change" | "invite.create" | "invite.accept" | "week.approve" | "week.change_decision" | "consent.grant" | "consent.decline" | "consent.revoke" | "access.health_read" | "access.photo_view" | "export.request" | "export.download" | "account.erase" | "flag.change" | "authz.denied" | "ai.call" | "team.update" | "audit.export" | "audit.purge";
             /** Format: uuid */
             actorUserId: string | null;
             actorName: string | null;
@@ -2119,6 +2125,7 @@ export interface components {
             nextCursor: string | null;
         };
         CreateExerciseRequest: {
+            /** @description Letras (com acento), números, espaço e a pontuação . , ; : ! ? ( ) ' / -. Sem quebra de linha nem caractere de controle. */
             namePt: string;
             patternCode: string;
             /** @enum {string} */
@@ -2132,6 +2139,7 @@ export interface components {
             isTechnique: boolean;
         };
         UpdateExerciseRequest: {
+            /** @description Letras (com acento), números, espaço e a pontuação . , ; : ! ? ( ) ' / -. Sem quebra de linha nem caractere de controle. */
             namePt?: string;
             patternCode?: string;
             /** @enum {string} */
@@ -3071,7 +3079,7 @@ export interface components {
              */
             action: "retry" | "retry_after_update" | "retry_after_consent" | "retry_with_new_id" | "give_up";
             /**
-             * @description PARENT_MISSING (retry): o registro pai não existe, foi apagado, é de outro aluno ou a versão da semana não vale. VALIDATION (give_up): dado fora do formato, seq repetido, fim antes do início ou exercício ou item que não pertence. PERMISSION (give_up): o aluno não pode gravar isto. CONSENT_REQUIRED (retry_after_consent): falta a autorização do aluno na versão vigente do texto; nada foi gravado. DUPLICATE_RESULT (give_up): já existe um registro ativo igual naquela posição; o aparelho decide por entidade se guarda ou descarta o valor local. ID_CONFLICT (retry_with_new_id): o id pertence a outro registro. ENTITY_UNSUPPORTED (retry_after_update): o servidor ainda não conhece a entidade.
+             * @description PARENT_MISSING (retry): o registro pai não existe, foi apagado, é de outro aluno ou a versão da semana não vale. VALIDATION (give_up): dado fora do formato, seq repetido, fim antes do início ou exercício ou item que não pertence. PERMISSION (give_up): o aluno não pode gravar isto, ou a conta dele está em apagamento (nada foi gravado). CONSENT_REQUIRED (retry_after_consent): falta a autorização do aluno na versão vigente do texto; nada foi gravado. DUPLICATE_RESULT (give_up): já existe um registro ativo igual naquela posição; o aparelho decide por entidade se guarda ou descarta o valor local. ID_CONFLICT (retry_with_new_id): o id pertence a outro registro. ENTITY_UNSUPPORTED (retry_after_update): o servidor ainda não conhece a entidade.
              * @enum {string}
              */
             code: "PARENT_MISSING" | "VALIDATION" | "PERMISSION" | "CONSENT_REQUIRED" | "DUPLICATE_RESULT" | "ID_CONFLICT" | "ENTITY_UNSUPPORTED";
@@ -3495,8 +3503,11 @@ export interface components {
                 resultKind: "time" | "rounds_reps" | "load";
                 entries: {
                     position: number;
-                    /** Format: uuid */
-                    athleteId: string;
+                    /**
+                     * Format: uuid
+                     * @description O treinador recebe o id de todos. O aluno recebe o próprio id (isMe true) e null nas linhas dos colegas.
+                     */
+                    athleteId: string | null;
                     athleteName: string | null;
                     isMe: boolean;
                     timeMs: number | null;
@@ -3977,7 +3988,7 @@ export interface components {
             expiresAt: string | null;
             /** @description Tamanho do arquivo, só depois de pronta. */
             bytes: number | null;
-            /** @description Só em failed: EXPORT_TOO_LARGE (passou de 300 MB), ACCOUNT_ERASING (o apagamento da conta começou), STUCK (o preparo parou três vezes) ou o nome da etapa que falhou. */
+            /** @description Só em failed: EXPORT_TOO_LARGE (passou de 300 MB), ACCOUNT_ERASING (o apagamento da conta começou), EXPORT_FAILED (erro inesperado no preparo; o aluno pode pedir de novo na hora), STUCK (o preparo parou três vezes) ou o nome da etapa que falhou. */
             failureCode: string | null;
         };
         ExportsResponse: {
@@ -5423,7 +5434,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            /** @description RATE_LIMITED */
+            /** @description INVITE_LIMIT_REACHED (a equipe criou ou reenviou 50 convites nas últimas 24 horas; nada foi gravado) ou RATE_LIMITED; retryAfterSec e Retry-After dizem quando tentar de novo */
             429: {
                 headers: {
                     /** @description Segundos até poder tentar de novo. */
@@ -5531,7 +5542,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            /** @description RATE_LIMITED */
+            /** @description INVITE_RESEND_TOO_SOON (menos de 60 segundos desde o último reenvio do convite deste e-mail), INVITE_LIMIT_REACHED (50 convites da equipe nas últimas 24 horas) ou RATE_LIMITED; nada foi gravado; retryAfterSec e Retry-After dizem quando tentar de novo */
             429: {
                 headers: {
                     /** @description Segundos até poder tentar de novo. */
@@ -5894,7 +5905,7 @@ export interface operations {
     listTeamAudit: {
         parameters: {
             query?: {
-                action?: "auth.login" | "auth.login_failed" | "auth.logout" | "auth.password_reset" | "user.role_change" | "user.disable" | "link.change" | "invite.create" | "invite.accept" | "week.approve" | "week.change_decision" | "consent.grant" | "consent.decline" | "consent.revoke" | "access.health_read" | "access.photo_view" | "export.request" | "export.download" | "account.erase" | "flag.change" | "authz.denied" | "ai.call" | "team.update" | "audit.export";
+                action?: "auth.login" | "auth.login_failed" | "auth.logout" | "auth.password_reset" | "user.role_change" | "user.disable" | "link.change" | "invite.create" | "invite.accept" | "week.approve" | "week.change_decision" | "consent.grant" | "consent.decline" | "consent.revoke" | "access.health_read" | "access.photo_view" | "export.request" | "export.download" | "account.erase" | "flag.change" | "authz.denied" | "ai.call" | "team.update" | "audit.export" | "audit.purge";
                 actorId?: string;
                 subjectId?: string;
                 /** @description Início do período (inclusive), ISO 8601 com fuso. */
@@ -5987,7 +5998,7 @@ export interface operations {
                 to: string;
                 actorId?: string;
                 subjectId?: string;
-                action?: "auth.login" | "auth.login_failed" | "auth.logout" | "auth.password_reset" | "user.role_change" | "user.disable" | "link.change" | "invite.create" | "invite.accept" | "week.approve" | "week.change_decision" | "consent.grant" | "consent.decline" | "consent.revoke" | "access.health_read" | "access.photo_view" | "export.request" | "export.download" | "account.erase" | "flag.change" | "authz.denied" | "ai.call" | "team.update" | "audit.export";
+                action?: "auth.login" | "auth.login_failed" | "auth.logout" | "auth.password_reset" | "user.role_change" | "user.disable" | "link.change" | "invite.create" | "invite.accept" | "week.approve" | "week.change_decision" | "consent.grant" | "consent.decline" | "consent.revoke" | "access.health_read" | "access.photo_view" | "export.request" | "export.download" | "account.erase" | "flag.change" | "authz.denied" | "ai.call" | "team.update" | "audit.export" | "audit.purge";
             };
             header?: never;
             path?: never;
@@ -6035,6 +6046,15 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
+            /** @description AUDIT_EXPORT_BUSY (outra exportação da auditoria desta equipe ainda está em andamento; tente quando ela terminar) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
             /** @description VALIDATION_FAILED (to antes de from, ou intervalo maior que 366 dias) */
             422: {
                 headers: {
@@ -6044,7 +6064,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            /** @description RATE_LIMITED */
+            /** @description RATE_LIMITED (o administrador já baixou 10 arquivos na última hora, ou limite comum de pedidos; retryAfterSec e Retry-After dizem quando tentar de novo) */
             429: {
                 headers: {
                     /** @description Segundos até poder tentar de novo. */
@@ -10378,7 +10398,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            /** @description NOT_FOUND (WOD inexistente ou de outra equipe, ou cohortId de turma inexistente ou arquivada) */
+            /** @description NOT_FOUND (WOD inexistente ou de outra equipe, ou turma final inexistente ou arquivada: a do corpo ou, sem cohortId no corpo, a gravada no rascunho) */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -11278,6 +11298,15 @@ export interface operations {
             };
             /** @description CONSENT_REQUIRED (a foto de refeição exige health_diary em vigor; a foto de álbum, album em vigor; vale só a autorização concedida na versão vigente do texto; details traz kinds com as que faltam) ou FORBIDDEN (papel ou vínculo não permitem) */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description PHOTO_LIMIT_REACHED (o aluno já tem 200 fotos de álbum ou 2000 fotos de refeição; nada foi guardado; apague uma foto para enviar outra) */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

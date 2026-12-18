@@ -42,8 +42,9 @@ export function BoardPanel({ api, wodId, refreshKey, onOpenSheet }: BoardPanelPr
       <View key={`${group.scale}:${group.resultKind}`} style={styles.group}>
         <Text role="heading" style={styles.groupTitle}>{t.boardGroup(t.scales[group.scale], t.kinds[group.resultKind])}</Text>
         <View role="list" style={styles.list}>
-          {group.entries.map((entry) => (
-            <Text role="listitem" key={`${entry.athleteId}:${entry.position}`} style={[styles.text, entry.isMe && styles.me]}>
+          {/* O aluno não recebe o id dos colegas (athleteId null): a chave usa escala, tipo, posição e a ordem da linha. */}
+          {group.entries.map((entry, index) => (
+            <Text role="listitem" key={`${group.scale}:${group.resultKind}:${entry.position}:${index}`} style={[styles.text, entry.isMe && styles.me]}>
               {t.boardEntry(entry.position, entry.isMe ? t.boardMe : entry.athleteName ?? t.boardHidden,
                 valueText({ scale: group.scale, resultKind: group.resultKind, timeMs: entry.timeMs, rounds: entry.rounds, extraReps: entry.extraReps, loadKg: entry.loadKg }))}
             </Text>

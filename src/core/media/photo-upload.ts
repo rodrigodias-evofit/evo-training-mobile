@@ -11,8 +11,12 @@ import type { PhotoProcessor, PhotoSource, PickedPhoto, ProcessedPhoto } from '.
 
 export type PhotoDto = components['schemas']['PhotoDto'];
 
-/** Por que o envio falhou. A tela escolhe o texto; nenhum motivo leva a foto ou o conteúdo da refeição. */
-export type PhotoFailure = 'offline' | 'consent' | 'too_large' | 'type' | 'rate' | 'storage' | 'session' | 'error';
+/**
+ * Por que o envio falhou. A tela escolhe o texto; nenhum motivo leva a foto ou o conteúdo da refeição.
+ * `limit` é o teto de fotos guardadas (409 PHOTO_LIMIT_REACHED): repetir o envio não adianta até o aluno apagar uma foto,
+ * então a tela não oferece "tentar de novo" para ele.
+ */
+export type PhotoFailure = 'offline' | 'consent' | 'too_large' | 'type' | 'rate' | 'storage' | 'limit' | 'session' | 'error';
 export type UploadAnswer = { ok: true; photo: PhotoDto } | { ok: false; reason: PhotoFailure };
 export type LinkAnswer = { ok: true; url: string } | { ok: false; reason: 'offline' | 'consent' | 'gone' | 'error' };
 
@@ -69,6 +73,7 @@ export function createPhotoApi(client: ApiClient, baseUrl: string, web = Platfor
       if (answer.status === 'foreign') return { ok: false, reason: 'error' };
       const data = answer.data as PhotoDto | undefined;
       if (answer.status === 201 && typeof data?.id === 'string') return { ok: true, photo: data };
+      if (answer.status === 409 && answer.code === 'PHOTO_LIMIT_REACHED') return { ok: false, reason: 'limit' };
       return { ok: false, reason: FAILURE[answer.status] ?? 'error' };
     },
     async link(photoId) {

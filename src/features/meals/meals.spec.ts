@@ -488,6 +488,28 @@ describe('telas de refeições', () => {
       expect(d.processor.discard).toHaveBeenCalledWith(fake.uri);
     });
 
+    it('teto de fotos (409 PHOTO_LIMIT_REACHED): avisa para apagar uma foto; sem "Tentar de novo"; "Salvar sem foto" grava a refeição', async () => {
+      const onDone = vi.fn();
+      const d = deps(async () => ({ ok: false, reason: 'limit' }));
+      render(form(d, onDone));
+      await screen.findByLabelText(t.fields.description);
+      fill();
+      fireEvent.click(screen.getByRole('button', { name: t.library }));
+      await screen.findByText(t.photoReady);
+      await settle();
+      fireEvent.click(screen.getByRole('button', { name: t.save }));
+      expect(await screen.findByText('Você chegou ao limite de fotos. Apague uma foto para enviar outra.')).toBeTruthy();
+      expect(screen.getByText(t.photoFailed)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: t.photoRetry })).toBeNull();
+      expect(d.photos.upload).toHaveBeenCalledOnce();
+      expect(await rows()).toEqual([]);
+      await settle();
+      fireEvent.click(screen.getByRole('button', { name: t.photoSkip }));
+      await waitFor(() => expect(onDone).toHaveBeenCalledOnce());
+      expect((await rows())[0]?.data.photoId).toBeNull();
+      expect(d.photos.upload).toHaveBeenCalledOnce();
+    });
+
     it('sem internet: "Câmera" e "Galeria" desligadas, com o motivo; salvar continua', async () => {
       packOnline = false;
       render(form(deps(async () => ({ ok: false, reason: 'offline' }))));

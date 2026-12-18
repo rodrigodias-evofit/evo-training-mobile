@@ -285,6 +285,32 @@ describe('telas do WOD', () => {
     expect(links[0]).not.toContain(t.recorded);
   });
 
+  it('quadro: colegas chegam com athleteId null; cada linha aparece uma vez e a chave não repete (empate na posição incluído)', async () => {
+    const row = (position: number, athleteId: string | null, athleteName: string | null, isMe: boolean, timeMs: number) =>
+      ({ position, athleteId, athleteName, isMe, timeMs, rounds: null, extraReps: null, loadKg: null, performedAt: '2027-03-01T10:30:00.000Z' });
+    server.use(
+      http.get(API + PATH, () => HttpResponse.json({ items: [wod()] })),
+      http.get(`${API}/v1/wods/${WOD}/board`, () => HttpResponse.json({
+        wodId: WOD,
+        groups: [
+          { scale: 'rx', resultKind: 'time', entries: [row(1, uuid(900), 'Aluno Exemplo', true, 300_000), row(2, null, 'Colega Exemplo', false, 310_000), row(2, null, null, false, 310_000)] },
+          { scale: 'scaled', resultKind: 'time', entries: [row(1, null, null, false, 400_000)] },
+        ],
+      })),
+    );
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      render(detailScreen());
+      expect(await screen.findByText(`1º ${t.boardMe}: 5:00`)).toBeTruthy();
+      expect(screen.getByText('2º Colega Exemplo: 5:10')).toBeTruthy();
+      expect(screen.getByText(`2º ${t.boardHidden}: 5:10`)).toBeTruthy();
+      expect(screen.getByText(`1º ${t.boardHidden}: 6:40`)).toBeTruthy();
+      expect(errors.mock.calls.flat().join(' ')).not.toMatch(/same key/);
+    } finally {
+      errors.mockRestore();
+    }
+  });
+
   it('detalhe: formato, tempo limite, modalidade, Rx e escalado, rodapé; o formulário só tem os campos do tipo; quadro e PDF', async () => {
     server.use(
       http.get(API + PATH, () => HttpResponse.json({ items: [wod({ allowedResultKinds: ['load', 'rounds_reps'] })] })),

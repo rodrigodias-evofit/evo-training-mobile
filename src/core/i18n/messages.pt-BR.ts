@@ -1,6 +1,8 @@
 // Todo texto visível do aplicativo mora aqui.
 const minutes = (n: number) => (n === 1 ? '1 minuto' : `${n} minutos`);
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+/** Teto de fotos guardadas (rota 88, 409 PHOTO_LIMIT_REACHED). O mesmo texto vale para a refeição e para o álbum. */
+const photoLimit = 'Você chegou ao limite de fotos. Apague uma foto para enviar outra.';
 
 export const messages = {
   app: { name: 'Evo-Training' },
@@ -589,6 +591,7 @@ export const messages = {
     photoTooLarge: 'A imagem é grande demais. O limite é 10 MB.',
     photoType: 'Use uma imagem JPEG, PNG ou WebP.',
     photoRate: 'Muitas fotos em pouco tempo. Espere um minuto e tente de novo.',
+    photoLimit,
     photoAlt: 'Foto da refeição',
     photoOffline: 'A foto aparece quando houver internet.',
     photoUnavailable: 'A foto não está disponível.',
@@ -888,6 +891,7 @@ export const messages = {
       rate: 'Muitas fotos em pouco tempo. Espere um minuto e tente de novo.',
       storage: 'O armazenamento de fotos está indisponível. Tente de novo mais tarde.',
       offline: 'Sem internet. Tente de novo quando a internet voltar.',
+      limit: photoLimit,
     } as Record<string, string>,
     retry: 'Tentar de novo',
     // Abrir uma foto.

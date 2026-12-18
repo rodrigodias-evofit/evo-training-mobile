@@ -53,6 +53,7 @@ interface AddProps extends GateProps {
  * Adicionar foto: ângulo, data (hoje por padrão) e a foto da câmera ou da galeria.
  * A foto passa pelo `PhotoProcessor` (lado maior 1600 px, JPEG, sem EXIF) antes de sair do aparelho. Enviar exige internet.
  * Se o envio falha, o formulário continua preenchido.
+ * No teto de fotos (`limit`), o botão de envio fica desligado: o mesmo envio falharia de novo até o aluno apagar uma foto.
  */
 export function AddPhotoScreen({ deps, onDone, now = Date.now, ...gateProps }: AddProps) {
   const { gate, sync, album } = useAlbumGate(gateProps);
@@ -63,6 +64,7 @@ export function AddPhotoScreen({ deps, onDone, now = Date.now, ...gateProps }: A
   const [errors, setErrors] = useState<Errors>({});
   const [status, setStatus] = useState<'idle' | 'photo' | 'sending' | 'failed'>('idle');
   const [failure, setFailure] = useState<string | null>(null);
+  const [limited, setLimited] = useState(false);
   const localUri = photo?.uri ?? null;
   const { processor } = deps;
   // O JPEG reduzido sai do cache quando sai da tela: troca de foto ou saída do formulário sem enviar.
@@ -99,6 +101,7 @@ export function AddPhotoScreen({ deps, onDone, now = Date.now, ...gateProps }: A
       if (!added) {
         const reason = answer.ok ? 'error' : answer.reason;
         if (reason === 'consent') void sync?.refresh();
+        setLimited(reason === 'limit');
         setFailure(t.failure[reason] ?? messages.state.error);
         return setStatus('failed');
       }
@@ -136,8 +139,8 @@ export function AddPhotoScreen({ deps, onDone, now = Date.now, ...gateProps }: A
       </Section>
       {status === 'failed' ? <View role="alert"><Notice>{t.failed}</Notice></View> : null}
       <Alert>{failure}</Alert>
-      <Button label={status === 'failed' ? t.retry : t.send} busy={busy} busyLabel={status === 'sending' ? t.sending : undefined}
-        disabled={!online} onPress={() => void send()} />
+      <Button label={status === 'failed' && !limited ? t.retry : t.send} busy={busy} busyLabel={status === 'sending' ? t.sending : undefined}
+        disabled={!online || limited} onPress={() => void send()} />
     </Page>
   );
 }
