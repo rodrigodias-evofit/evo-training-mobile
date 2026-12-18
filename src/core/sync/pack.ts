@@ -11,7 +11,7 @@ export const PACK_KEYS = { pack: 'pack', etag: 'pack.etag', fetchedAt: 'pack.fet
  */
 export const CONSENT_LOCAL_DATA: Readonly<Partial<Record<ConsentKind, readonly string[]>>> = {
   health: ['pain_alert'],
-  health_diary: ['meal'], // HIST-ET-023
+  health_diary: ['meal', 'measurement'], // HIST-ET-023 e HIST-ET-025
 };
 
 /** Autorização de que a entidade depende; nulo quando ela não depende de nenhuma. */

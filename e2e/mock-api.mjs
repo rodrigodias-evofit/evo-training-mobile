@@ -6,11 +6,21 @@ import { createServer } from 'node:http';
 import { emptyWeek, weekScenario } from './mock-week.mjs';
 import { extendTraining, handleTraining, registerEntity, registerPackSection } from './mock-training.mjs';
 import { applyWodResult, handleWod, wodPackSection } from './mock-wod.mjs';
+import { handleMeasurements, measurementEntity } from './mock-measurements.mjs'; // HIST-ET-025
 
 // WOD do aluno (HIST-ET-022): a seção do pacote e a entidade do lote entram pelos registros do treino.
 registerPackSection(wodPackSection);
 registerEntity('wod_result', (op) => applyWodResult(op));
 import { handleMeals, mealFeatures, mealsExtension } from './mock-meals.mjs'; // HIST-ET-023 e HIST-ET-024
+
+// Medidas (HIST-ET-025): a entidade entra pelo registro do treino (L-124). O estado de `health_diary` é o que
+// `mealsExtension` põe no pacote; a leitura passa pela mesma função, para haver um só dono dessa autorização.
+const diary = () => {
+  const probe = { consents: {} };
+  mealsExtension.pack(probe);
+  return probe.consents.health_diary;
+};
+registerEntity('measurement', measurementEntity(diary));
 
 const PORT = 4316;
 const PASSWORD = 'senha-de-teste-10';
@@ -142,6 +152,7 @@ createServer(async (req, res) => {
   const findSession = (r) => sessions.find(({ token }) => r.headers.authorization === `Bearer ${token}`) ?? null;
   if (await handleWod(req, res, { readJson, sessionOf: findSession })) return;
   if (await handleMeals(req, res, { readJson, readBody, sessionOf: findSession })) return; // HIST-ET-023
+  if (await handleMeasurements(req, res, { readJson, sessionOf: findSession, diary })) return; // HIST-ET-025
   if (await handleTraining(req, res, { readJson, sessionOf: findSession, setWeek: (email, week) => weeks.set(email, week) })) return;
   if (req.method === 'OPTIONS') return send(204);
   if (route === 'GET /healthz') return send(200, { ok: true });

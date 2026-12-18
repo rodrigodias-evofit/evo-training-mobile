@@ -363,6 +363,33 @@ test('a análise de refeição (rotas 84, 86 e 87) responde no formato exato do 
   expect((await read()).items[0]).toMatchObject({ kcal: 480, rev: 3 });
 });
 
+test('as medidas (rota 92 e a entidade measurement da rota 64) respondem no formato exato do contrato', async ({ request }) => {
+  await request.post(`${API}/__reset`);
+  let token = '';
+  const call = caller(request, () => token);
+  ({ token } = await call('POST', '/v1/auth/login', 200, { email: 'aluno@exemplo.test', password: 'senha-de-teste-10', client: 'mobile' }));
+  const template = '/v1/athletes/{athleteId}/measurements';
+  const list = (query: string, status = 200) => call('GET', `/v1/athletes/me/measurements${query}`, status, undefined, template);
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+  const data = { measuredOn: day, weightKg: 80.04, waistCm: 82.5, hipCm: null, chestCm: null, armCm: null, thighCm: null };
+  const op = (seq: number, id: string, rev: number, change: object = {}, deleted = false) => ({ seq, entity: 'measurement', id, rev, deleted, data: { ...data, ...change } });
+  const sync = async (...ops: object[]) => (await call('POST', '/v1/sync/batch', 200, { deviceId: randomUUID(), ops })).results;
+  const [a, b] = ['00000000-0000-7000-8000-000000025901', '00000000-0000-7000-8000-000000025902'];
+
+  expect((await list('', 403)).error.details).toEqual([{ kinds: ['health_diary'] }]);
+  expect((await sync(op(1, a, 1)))[0]).toMatchObject({ result: 'rejected', code: 'CONSENT_REQUIRED', action: 'retry_after_consent' });
+  expect((await request.post(`${API}/__meals`, { data: { diary: 'granted' } })).status()).toBe(204);
+  const results = await sync(op(1, a, 1), op(2, b, 1, { weightKg: 19.9 }), op(3, b, 1, { extra: 1 }), op(4, b, 1, { measuredOn: '1999-12-31' }));
+  expect(results.map((r: { result: string; code?: string }) => r.code ?? r.result)).toEqual(['applied', 'VALIDATION', 'VALIDATION', 'VALIDATION']);
+  expect((await sync(op(1, a, 1)))[0].result).toBe('duplicate');
+  const page = await list('?limit=100');
+  expect(page).toEqual({ items: [expect.objectContaining({ id: a, weightKg: 80, waistCm: 82.5, rev: 1 })], nextCursor: null });
+  await list('?limit=101', 400);
+  await list(`?from=${day}&to=2000-01-01`, 422);
+  expect((await sync(op(1, a, 2, {}, true)))[0].result).toBe('applied');
+  expect((await list('')).items).toEqual([]);
+});
+
 test('a conferência acusa campo a menos, campo a mais, tipo e formato errados', () => {
   const schema = { $ref: '#/components/schemas/SessionItem' };
   const good = { id: '00000000-0000-7000-8000-000000000001', client: 'web', deviceLabel: null, lastUsedAt: '2026-12-17T12:00:00.000Z', current: true };

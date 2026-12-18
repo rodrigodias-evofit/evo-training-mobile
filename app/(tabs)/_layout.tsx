@@ -39,6 +39,13 @@ const MealIcon = ({ color, size }: { color: ColorValue; size: number }) => (
   </View>
 );
 
+// HIST-ET-025: três barras que sobem, como um gráfico.
+const EvolutionIcon = ({ color, size }: { color: ColorValue; size: number }) => (
+  <View style={{ width: size, height: size, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: size * 0.1, paddingBottom: size * 0.1 }}>
+    {[0.35, 0.55, 0.8].map((h) => <View key={h} style={{ width: size * 0.18, height: size * h, borderRadius: 2, backgroundColor: color }} />)}
+  </View>
+);
+
 const isCurrentUser = (userId: string) => {
   const session = auth.getState();
   return session.status === 'signedIn' && session.me.user.id === userId;
@@ -83,6 +90,8 @@ export default function TabsLayout() {
           <Tabs.Screen name="perfil" options={{ title: messages.tabs.profile, headerShown: false, tabBarIcon: ProfileIcon }} />
           {/* HIST-ET-023: refeições. O cabeçalho é da pilha em `refeicoes/_layout.tsx`. */}
           <Tabs.Screen name="refeicoes" options={{ title: messages.meals.tab, headerShown: false, tabBarIcon: MealIcon }} />
+          {/* HIST-ET-025: peso e medidas. O cabeçalho é da pilha em `evolucao/_layout.tsx`. */}
+          <Tabs.Screen name="evolucao" options={{ title: messages.measurements.tab, headerShown: false, tabBarIcon: EvolutionIcon }} />
         </Tabs>
       </SessionWeek>
     </SessionGate>

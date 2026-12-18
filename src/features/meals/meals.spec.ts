@@ -455,5 +455,6 @@ describe('telas de refeições', () => {
 });
 
 it('CONSENT_LOCAL_DATA liga health_diary à entidade meal', () => {
-  expect(CONSENT_LOCAL_DATA.health_diary).toEqual(['meal']);
+  // A HIST-ET-025 acrescenta `measurement` ao mesmo tipo; `chart.spec.ts` confere a lista inteira.
+  expect(CONSENT_LOCAL_DATA.health_diary).toContain('meal');
 });
