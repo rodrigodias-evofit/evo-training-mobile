@@ -46,7 +46,7 @@ export function loadTexts(item: AthleteItem, marks: Marks): string[] {
 }
 
 /** Nome do formato e o que ele pede, em português. Sem o número do formato, sai só o nome. */
-export function formatTexts({ format, formatParams: p }: AthleteBlock): { name: string; help: string | null } | null {
+export function formatTexts({ format, formatParams: p }: Pick<AthleteBlock, 'format' | 'formatParams'>): { name: string; help: string | null } | null {
   if (format === null) return null;
   const one = (text: { name: string; full: (n: number) => string; help: (n: number) => string }, n: number | null | undefined) =>
     typeof n === 'number' ? { name: text.full(n), help: text.help(n) } : { name: text.name, help: null };

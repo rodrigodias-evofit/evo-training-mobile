@@ -15,6 +15,15 @@ const ROUTES = ['/v1/athletes/me/offline-pack', '/v1/sync/batch'];
 /** Hoje em Brasília, em AAAA-MM-DD. */
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
 
+/**
+ * Registros das outras histórias, como na API: seções do pacote (`{ key, build(email), tag(email) }`) e entidades da rota 64
+ * (`apply(op, email)`). Cada rota continua com um só dono: o pacote e o lote são deste arquivo.
+ */
+const packSections = [];
+const entityHandlers = new Map();
+export const registerPackSection = (section) => void packSections.push(section);
+export const registerEntity = (entity, apply) => void entityHandlers.set(entity, apply);
+
 let state;
 function reset() {
   state = {
@@ -36,10 +45,12 @@ function packNow(email = null) {
   if (email !== null && !state.trainingEmails.has(email)) pack.weeks.current = null; // o pacote segue a semana do próprio aluno
   pack.consents.health = state.health;
   pack.generatedAt = new Date().toISOString();
+  for (const section of packSections) pack[section.key] = section.build(email);
   return pack;
 }
 // O ETag muda com o dia e com a autorização; `generatedAt` fica fora dele, como no contrato.
-const etagNow = (email) => `"${ETAG_BASE}-${today()}-${state.health}-${state.trainingEmails.has(email) ? 'semana' : 'vazio'}"`;
+const etagNow = (email) =>
+  `"${[ETAG_BASE, today(), state.health, state.trainingEmails.has(email) ? 'semana' : 'vazio', ...packSections.map((section) => section.tag(email))].join('-')}"`;
 /** Resposta de `weeks/current` coerente com o pacote: a semana começa hoje e hoje é o dia 1. */
 export const trainingWeek = () => ({
   current: packNow().weeks.current, next: null, republished: false, today: today(), timezone: 'America/Sao_Paulo', todayDayIndex: 1,
@@ -64,7 +75,9 @@ function duplicatesApplied() {
   return duplicates;
 }
 
-function apply(op) {
+function apply(op, email) {
+  const handler = entityHandlers.get(op.entity);
+  if (handler) return handler(op, email);
   const known = state.records.get(op.id);
   const base = { seq: op.seq, entity: op.entity, id: op.id };
   if (known && known.entity !== op.entity) return { ...base, result: 'rejected', action: 'retry_with_new_id', code: 'ID_CONFLICT' };
@@ -160,7 +173,7 @@ export async function handleTraining(req, res, ctx) {
       fail(500, 'INTERNAL');
       return true;
     }
-    const results = ops.toSorted((a, b) => a.seq - b.seq).map(apply);
+    const results = ops.toSorted((a, b) => a.seq - b.seq).map((op) => apply(op, session.email));
     if (state.failNextBatch) {
       // Aplica e responde 500: a resposta se perde e o aparelho reenvia o mesmo lote.
       state.failNextBatch = false;
