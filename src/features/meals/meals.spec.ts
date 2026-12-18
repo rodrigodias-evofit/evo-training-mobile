@@ -43,6 +43,8 @@ vi.mock('expo-image-manipulator', () => ({
 
 // O formulário inteiro do React Native na web leva perto de 1 s para redesenhar com a suíte toda rodando; 1 s de espera dava falha ao acaso.
 configure({ asyncUtilTimeout: 5_000 });
+// A espera de 5 s precisa caber no tempo do teste; na máquina lenta do GitHub, 5 s por teste não bastavam.
+vi.setConfig({ testTimeout: 20_000 });
 
 const t = messages.meals;
 const TZ = 'America/Sao_Paulo';
