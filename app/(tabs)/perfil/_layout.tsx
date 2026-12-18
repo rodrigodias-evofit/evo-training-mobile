@@ -15,6 +15,13 @@ export default function ProfileLayout() {
       <Stack.Screen name="ficha/index" options={{ title: messages.sheet.title }} />
       <Stack.Screen name="ficha/lesoes" options={{ title: messages.injuries.title }} />
       <Stack.Screen name="ficha/marcas" options={{ title: messages.marks.title }} />
+      {/* HIST-ET-027: as telas de privacidade ficam nesta pilha, com um cabeçalho só e a seta de voltar. */}
+      <Stack.Screen name="privacidade/index" options={{ title: messages.privacy.title }} />
+      <Stack.Screen name="privacidade/meus-dados" options={{ title: messages.privacy.me.title }} />
+      <Stack.Screen name="privacidade/exportar" options={{ title: messages.privacy.export.title }} />
+      <Stack.Screen name="privacidade/acessos" options={{ title: messages.privacy.access.title }} />
+      <Stack.Screen name="privacidade/apagar-conta" options={{ title: messages.privacy.erase.title }} />
+      <Stack.Screen name="privacidade/aviso" options={{ title: messages.privacy.notice.title }} />
     </Stack>
   );
 }

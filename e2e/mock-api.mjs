@@ -76,6 +76,7 @@ let invites; // código -> { email, role, used }
 let resetEmail; // dono do código de redefinição; nulo quando ele não vale
 let weeks; // e-mail -> resposta da semana do aluno
 let sessions; // { id, token, email, client, deviceLabel, lastUsedAt, revoked }
+let privacy; // HIST-ET-027: cópias, histórico de acesso, senhas erradas, links e contas apagadas
 function reset() {
   people = new Map([
     person(1, 'Aluno Exemplo', 'aluno@exemplo.test', 'athlete', true),
@@ -92,6 +93,7 @@ function reset() {
   healthVersion = 1;
   weeks = new Map();
   sessions = [];
+  privacy = { exports: new Map(), access: new Map(), wrong: new Map(), keys: new Map(), links: new Map(), downloads: 0, erased: [] };
 }
 reset();
 
@@ -134,12 +136,56 @@ async function readBody(req) {
 }
 extendTraining(mealsExtension);
 
+
+// Direitos do titular (HIST-ET-027): rotas 8 e 97 a 103. Este arquivo é o único dono delas.
+// A senha e o link nunca vão para o console.
+const NOTICE = {
+  version: '2027-01', updatedAt: '2027-01-01',
+  contact: { name: 'Contato de Privacidade', email: 'privacidade@exemplo.test' },
+  sections: [
+    { title: 'Quais dados guardamos', body: 'Treinos, refeições, medidas e fotos que você registra. Texto de teste.' },
+    { title: 'Seus direitos', body: 'Você pode baixar uma cópia dos seus dados e apagar a sua conta. Texto de teste.' },
+  ],
+  consents: [
+    ['health', 'Dados de saúde'], ['health_diary', 'Diário de saúde'], ['meal_ai', 'Análise de refeição por IA'],
+    ['album', 'Álbum de evolução'], ['album_coach', 'Álbum para o treinador'], ['bodyfat', 'Estimativa de gordura'],
+  ].map(([kind, label]) => ({ kind, label, description: `Texto de teste de ${kind}.` })),
+};
+const PASSWORD_WINDOW_MS = 15 * 60_000;
+const EXPORTS_PER_DAY = 3;
+const LINK_SECONDS = 300;
+// ZIP vazio (só o fim do diretório central): o navegador recebe um arquivo válido.
+const EMPTY_ZIP = Buffer.from([0x50, 0x4b, 0x05, 0x06, ...new Array(18).fill(0)]);
+// 10/01/2027 às 14:32 em Brasília. Cada acesso seguinte é 1 hora mais antigo.
+const ACCESS_FROM = Date.parse('2027-01-10T17:32:00.000Z');
+const ACCESS_SCOPES = [['health', 'access.health_read'], ['photo', 'access.photo_view'], ['album', 'access.photo_view']];
+
+/** Senha conferida com o limite comum das rotas 8, 99 e 101: a 5ª errada em 15 minutos e as seguintes respondem 429. */
+function passwordCheck(owner, given) {
+  const now = Date.now();
+  const recent = (privacy.wrong.get(owner.user.id) ?? []).filter((at) => now - at < PASSWORD_WINDOW_MS);
+  privacy.wrong.set(owner.user.id, recent);
+  if (recent.length >= 5) return 'limited';
+  if (given === owner.password) return 'ok';
+  recent.push(now);
+  return recent.length >= 5 ? 'limited' : 'wrong';
+}
+const exportsOf = (owner) => privacy.exports.get(owner.user.id) ?? [];
+const exportDto = ({ id, status, createdAt, expiresAt, bytes, failureCode }) => ({ id, status, createdAt, expiresAt, bytes, failureCode });
+const accessEvent = (n) => {
+  const [scope, action] = ACCESS_SCOPES[n % ACCESS_SCOPES.length];
+  return {
+    id: `00000000-0000-7000-8000-000002700${String(n).padStart(3, '0')}`, at: new Date(ACCESS_FROM - n * 3_600_000).toISOString(),
+    actorName: n % 4 === 3 ? 'Administrador Exemplo' : 'Treinador Exemplo', actorRole: n % 4 === 3 ? 'admin' : 'coach', action, scope,
+  };
+};
+
 createServer(async (req, res) => {
   const send = (status, body, headers = {}) => {
     res.writeHead(status, {
       ...(body === undefined ? {} : { 'content-type': 'application/json' }),
       'access-control-allow-origin': '*',
-      'access-control-allow-headers': 'authorization, content-type, x-evo-client',
+      'access-control-allow-headers': 'authorization, content-type, x-evo-client, idempotency-key',
       'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
       ...headers,
     });
@@ -174,6 +220,42 @@ createServer(async (req, res) => {
     if (!week) return fail(400, 'VALIDATION_FAILED', 'Cenário desconhecido.');
     weeks.set(email, week);
     return send(204);
+  }
+
+  // HIST-ET-027: o teste escolhe as cópias e o histórico de acesso de cada aluno, como se o servidor os tivesse feito.
+  if (route === 'POST /__privacy') {
+    const { email, exports, ready, access } = (await readJson(req)) ?? {};
+    const found = people.get(email);
+    if (!found) return fail(400, 'VALIDATION_FAILED', 'Aluno desconhecido.');
+    const now = Date.now();
+    if (Array.isArray(exports)) {
+      privacy.exports.set(found.user.id, exports.map(({ status, failureCode = null, bytes = null }, i) => ({
+        id: `00000000-0000-7000-8000-00000270${String(i + 1).padStart(4, '0')}`, status, failureCode, bytes: status === 'ready' ? (bytes ?? 2_500_000) : bytes,
+        createdAt: new Date(now - (i + 1) * 3_600_000).toISOString(), expiresAt: status === 'ready' ? new Date(now + 47 * 3_600_000).toISOString() : null,
+      })));
+    }
+    if (ready) {
+      for (const item of exportsOf(found)) {
+        if (item.status === 'queued' || item.status === 'running') Object.assign(item, { status: 'ready', bytes: 2_500_000, expiresAt: new Date(now + 48 * 3_600_000).toISOString() });
+      }
+    }
+    if (Number.isInteger(access)) privacy.access.set(found.user.id, Array.from({ length: access }, (_, n) => accessEvent(n)));
+    return send(204);
+  }
+  if (route === 'GET /__privacy') return send(200, { downloads: privacy.downloads, erased: privacy.erased, people: [...people.keys()] });
+
+  // Rota 103: pública.
+  if (route === 'GET /v1/privacy/notice') return send(200, NOTICE, { 'cache-control': 'public, max-age=300' });
+  // Rota 100: pública, só com o link assinado da rota 99, preso ao usuário e válido por 300 segundos.
+  const download = /^\/v1\/me\/exports\/([^/?]+)\/download(?:\?(.*))?$/.exec(req.url);
+  if (download && req.method === 'GET') {
+    const query = new URLSearchParams(download[2] ?? '');
+    const link = privacy.links.get(query.get('sig') ?? '');
+    if (!link || link.exportId !== download[1] || link.u !== query.get('u') || String(link.exp) !== query.get('exp')) return fail(404, 'NOT_FOUND', 'Não encontrado.');
+    if (link.exp < Math.floor(Date.now() / 1000)) return fail(410, 'LINK_EXPIRED', 'O link venceu. Peça outro.');
+    privacy.downloads += 1;
+    res.writeHead(200, { 'content-type': 'application/zip', 'content-disposition': 'attachment; filename="meus-dados.zip"', 'access-control-allow-origin': '*', 'cache-control': 'no-store' });
+    return res.end(EMPTY_ZIP);
   }
 
   if (route === 'POST /v1/auth/login') {
@@ -285,6 +367,113 @@ createServer(async (req, res) => {
     const q = (query.get('q') ?? '').toLowerCase();
     const items = EXERCISES.filter(({ kind, namePt, archived }) => !archived && (query.get('kind') ?? kind) === kind && namePt.toLowerCase().includes(q));
     return send(200, { items, nextCursor: null });
+  }
+
+  // Rota 8: o próprio usuário corrige nome, e-mail e data de nascimento. E-mail e data pedem a senha.
+  if (route === 'PATCH /v1/me') {
+    const body = await readJson(req);
+    const allowed = ['name', 'email', 'birthDate', 'currentPassword'];
+    if (!body || Object.keys(body).some((key) => !allowed.includes(key)) || !['name', 'email', 'birthDate'].some((key) => key in body)) return invalid();
+    const { name, email, birthDate, currentPassword } = body;
+    if (name !== undefined && (typeof name !== 'string' || !name.trim() || name.length > 120)) return invalid();
+    if (email !== undefined && (typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254)) return invalid();
+    if (birthDate !== undefined && (typeof birthDate !== 'string' || !isDate(birthDate))) return invalid();
+    if (birthDate !== undefined && !user.roles.athlete) return invalid(422);
+    const newEmail = email !== undefined && email.toLowerCase() !== user.email.toLowerCase() ? email : null;
+    if (newEmail !== null || birthDate !== undefined) {
+      const check = typeof currentPassword === 'string' ? passwordCheck(owner, currentPassword) : 'wrong';
+      if (check === 'limited') return fail(429, 'RATE_LIMITED', 'Muitas tentativas. Tente de novo mais tarde.', 900);
+      if (check === 'wrong') return fail(422, 'PASSWORD_INVALID', 'Senha incorreta.');
+    }
+    if (newEmail !== null && [...people.keys()].some((other) => other.toLowerCase() === newEmail.toLowerCase())) return fail(409, 'EMAIL_IN_USE', 'Não foi possível usar este e-mail.');
+    if (birthDate !== undefined && birthDate > latestAdultBirthDate()) return fail(422, 'AGE_UNDER_18', 'Esta versão atende só maiores de 18 anos.');
+    if (name !== undefined) user.name = name.trim();
+    if (birthDate !== undefined) owner.birthDate = birthDate;
+    if (newEmail !== null) {
+      people.delete(user.email);
+      for (const open of sessions.filter(({ email: owned }) => owned === user.email)) {
+        open.email = newEmail;
+        open.revoked ||= open !== session; // as outras sessões deixam de valer
+      }
+      user.email = newEmail;
+      people.set(newEmail, owner);
+    }
+    const termsPending = TERMS.filter(({ docKind }) => !accepted.has(docKind)).map(({ docKind, version }) => ({ docKind, version }));
+    return send(200, { user, roles: user.roles, team: TEAM, termsPending });
+  }
+
+  // Rotas 97 a 102: só o aluno, sobre os próprios dados.
+  const privacyPath = /^\/v1\/me\/(exports|deletion|access-history)(?:\/([^/?]+)\/link)?(?:\?(.*))?$/.exec(req.url);
+  if (privacyPath) {
+    if (!user.roles.athlete) return fail(403, 'FORBIDDEN', 'Você não tem acesso.');
+    const [, area, exportId, query = ''] = privacyPath;
+    const idempotent = async (run) => {
+      const key = req.headers['idempotency-key'];
+      if (typeof key !== 'string' || !isUuid(key)) return invalid();
+      if (privacy.keys.has(key)) return send(202, privacy.keys.get(key));
+      return run((answer) => {
+        privacy.keys.set(key, answer);
+        return send(202, answer);
+      });
+    };
+    if (area === 'exports' && !exportId && req.method === 'GET' && !query) {
+      const items = exportsOf(owner).toSorted((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 10);
+      return send(200, { items: items.map(exportDto) });
+    }
+    if (area === 'exports' && !exportId && req.method === 'POST' && !query) {
+      const body = await readJson(req);
+      if (body !== null && Object.keys(body).length > 0) return invalid();
+      return idempotent((accept) => {
+        const list = exportsOf(owner);
+        if (list.some(({ status }) => status === 'queued' || status === 'running')) return fail(409, 'CONFLICT', 'Já existe uma cópia em preparo.');
+        const day = today();
+        if (list.filter(({ createdAt }) => createdAt.slice(0, 10) === day).length >= EXPORTS_PER_DAY) return fail(429, 'RATE_LIMITED', 'Limite de pedidos do dia.', 3600);
+        const item = { id: randomUUID(), status: 'queued', createdAt: new Date().toISOString(), expiresAt: null, bytes: null, failureCode: null };
+        privacy.exports.set(owner.user.id, [item, ...list]);
+        return accept({ exportId: item.id });
+      });
+    }
+    if (area === 'exports' && exportId && req.method === 'POST') {
+      const body = await readJson(req);
+      if (!body || typeof body.password !== 'string' || body.password.length > 128 || Object.keys(body).length !== 1) return invalid();
+      if (!isUuid(exportId)) return fail(404, 'NOT_FOUND', 'Não encontrado.');
+      const item = exportsOf(owner).find(({ id }) => id === exportId);
+      if (!item || item.status === 'expired' || item.status === 'deleted') return fail(404, 'NOT_FOUND', 'Não encontrado.');
+      const check = passwordCheck(owner, body.password);
+      if (check === 'limited') return fail(429, 'RATE_LIMITED', 'Muitas tentativas. Tente de novo mais tarde.', 900);
+      if (check === 'wrong') return fail(422, 'PASSWORD_INVALID', 'Senha incorreta.');
+      if (item.status !== 'ready') return fail(409, 'CONFLICT', 'A cópia ainda não está pronta.');
+      const exp = Math.floor(Date.now() / 1000) + LINK_SECONDS;
+      const u = `${TENANT}.${user.id}`;
+      const sig = randomBytes(32).toString('hex');
+      privacy.links.set(sig, { exportId, u, exp });
+      return send(200, { url: `/v1/me/exports/${exportId}/download?exp=${exp}&u=${u}&sig=${sig}`, expiresAt: new Date(exp * 1000).toISOString() });
+    }
+    if (area === 'deletion' && req.method === 'POST' && !query) {
+      const body = await readJson(req);
+      if (!body || typeof body.password !== 'string' || body.password.length > 128 || Object.keys(body).length !== 1) return invalid();
+      return idempotent((accept) => {
+        const check = passwordCheck(owner, body.password);
+        if (check === 'limited') return fail(429, 'RATE_LIMITED', 'Muitas tentativas. Tente de novo mais tarde.', 900);
+        if (check === 'wrong') return fail(422, 'PASSWORD_INVALID', 'Senha incorreta.');
+        // Na mesma hora: a conta fecha e todas as sessões caem. O e-mail antigo não entra mais.
+        for (const open of sessions) open.revoked ||= open.email === user.email;
+        people.delete(user.email);
+        privacy.erased.push(user.id);
+        return accept({ deletionId: randomUUID() });
+      });
+    }
+    if (area === 'access-history' && req.method === 'GET') {
+      const params = new URLSearchParams(query);
+      const limit = params.has('limit') ? Number(params.get('limit')) : 50;
+      const cursor = params.get('cursor');
+      if (!Number.isInteger(limit) || limit < 1 || limit > 100 || (cursor !== null && !/^c\d{1,6}$/.test(cursor))) return invalid();
+      const start = cursor === null ? 0 : Number(cursor.slice(1));
+      const all = privacy.access.get(owner.user.id) ?? [];
+      const items = all.slice(start, start + limit);
+      return send(200, { items, nextCursor: start + limit < all.length ? `c${start + limit}` : null });
+    }
+    return fail(404, 'NOT_FOUND', 'Rota não encontrada.');
   }
 
   if (!req.url.startsWith('/v1/athletes/me/')) return fail(404, 'NOT_FOUND', 'Rota não encontrada.');

@@ -390,6 +390,76 @@ test('as medidas (rota 92 e a entidade measurement da rota 64) respondem no form
   expect((await list('')).items).toEqual([]);
 });
 
+test('a privacidade (rotas 8 e 97 a 103) responde no formato exato do contrato', async ({ request }) => {
+  await request.post(`${API}/__reset`);
+  let token = '';
+  const call = caller(request, () => token);
+  const email = 'aluno@exemplo.test';
+  const password = 'senha-de-teste-10';
+  ({ token } = await call('POST', '/v1/auth/login', 200, { email, password, client: 'mobile' }));
+  // Rotas 97 e 101 com a chave de idempotência (o `call` não manda cabeçalho próprio).
+  const keyed = async (path: string, status: number, data: object, key: string | null = randomUUID()) => {
+    const response = await request.post(API + path, { data, headers: { authorization: `Bearer ${token}`, ...(key ? { 'idempotency-key': key } : {}) } });
+    expect(response.status(), `POST ${path}`).toBe(status);
+    const body = await response.json();
+    expect(differences(contract.paths[path]!.post!.responses[status]!.content!['application/json']!.schema, body), `POST ${path} ${status}`).toEqual([]);
+    return body;
+  };
+  const link = '/v1/me/exports/{exportId}/link';
+  const download = '/v1/me/exports/{exportId}/download';
+
+  token = '';
+  const notice = await call('GET', '/v1/privacy/notice', 200);
+  expect(notice.consents.map(({ kind }: { kind: string }) => kind)).toEqual(['health', 'health_diary', 'meal_ai', 'album', 'album_coach', 'bodyfat']);
+  await call('GET', '/v1/me/exports', 401);
+  ({ token } = await call('POST', '/v1/auth/login', 200, { email, password, client: 'mobile' }));
+
+  expect(await call('GET', '/v1/me/exports', 200)).toEqual({ items: [] });
+  await keyed('/v1/me/exports', 400, {}, null);
+  const first = await keyed('/v1/me/exports', 202, {});
+  await keyed('/v1/me/exports', 409, {});
+  const queued = await call('GET', '/v1/me/exports', 200);
+  expect(queued.items).toEqual([expect.objectContaining({ id: first.exportId, status: 'queued', expiresAt: null, failureCode: null })]);
+  const linkOf = `/v1/me/exports/${first.exportId}/link`;
+  await call('POST', linkOf, 400, {}, link);
+  expect((await call('POST', linkOf, 409, { password }, link)).error.code).toBe('CONFLICT');
+  expect((await request.post(`${API}/__privacy`, { data: { email, ready: true } })).status()).toBe(204);
+  expect((await call('POST', linkOf, 422, { password: 'errada' }, link)).error.code).toBe('PASSWORD_INVALID');
+  await call('POST', `/v1/me/exports/${randomUUID()}/link`, 404, { password }, link);
+  const signed = await call('POST', linkOf, 200, { password }, link);
+  token = '';
+  const file = await request.get(API + signed.url);
+  expect(file.status()).toBe(200);
+  expect(file.headers()['content-type']).toBe('application/zip');
+  await call('GET', signed.url.replace(/sig=[0-9a-f]{64}/, `sig=${'0'.repeat(64)}`), 404, undefined, download);
+  ({ token } = await call('POST', '/v1/auth/login', 200, { email, password, client: 'mobile' }));
+  // A 5ª senha errada em 15 minutos responde 429, e a certa também, dentro da janela.
+  for (let i = 2; i <= 4; i++) await call('POST', linkOf, 422, { password: 'errada' }, link);
+  await call('POST', linkOf, 429, { password: 'errada' }, link);
+  await call('POST', linkOf, 429, { password }, link);
+  await request.post(`${API}/__reset`);
+  ({ token } = await call('POST', '/v1/auth/login', 200, { email, password, client: 'mobile' }));
+
+  expect(await call('GET', '/v1/me/access-history', 200)).toEqual({ items: [], nextCursor: null });
+  expect((await request.post(`${API}/__privacy`, { data: { email, access: 3 } })).status()).toBe(204);
+  const page = await call('GET', '/v1/me/access-history?limit=2', 200, undefined, '/v1/me/access-history');
+  expect(page.items).toHaveLength(2);
+  expect((await call('GET', `/v1/me/access-history?limit=2&cursor=${page.nextCursor}`, 200, undefined, '/v1/me/access-history')).nextCursor).toBeNull();
+  await call('GET', '/v1/me/access-history?limit=101', 400, undefined, '/v1/me/access-history');
+
+  expect((await call('PATCH', '/v1/me', 200, { name: 'Aluno Exemplo Silva' })).user.name).toBe('Aluno Exemplo Silva');
+  await call('PATCH', '/v1/me', 400, {});
+  expect((await call('PATCH', '/v1/me', 422, { email: 'outro@exemplo.test' })).error.code).toBe('PASSWORD_INVALID');
+  expect((await call('PATCH', '/v1/me', 409, { email: 'novo@exemplo.test', currentPassword: password })).error.code).toBe('EMAIL_IN_USE');
+  expect((await call('PATCH', '/v1/me', 422, { birthDate: `${new Date().getFullYear() - 17}-01-01`, currentPassword: password })).error.code).toBe('AGE_UNDER_18');
+
+  await keyed('/v1/me/deletion', 400, { password }, null);
+  expect((await keyed('/v1/me/deletion', 422, { password: 'errada' })).error.code).toBe('PASSWORD_INVALID');
+  await keyed('/v1/me/deletion', 202, { password });
+  expect((await call('GET', '/v1/me', 401)).error.code).toBe('AUTH_SESSION_REVOKED');
+  await call('POST', '/v1/auth/login', 401, { email, password, client: 'mobile' });
+});
+
 test('a conferência acusa campo a menos, campo a mais, tipo e formato errados', () => {
   const schema = { $ref: '#/components/schemas/SessionItem' };
   const good = { id: '00000000-0000-7000-8000-000000000001', client: 'web', deviceLabel: null, lastUsedAt: '2026-12-17T12:00:00.000Z', current: true };

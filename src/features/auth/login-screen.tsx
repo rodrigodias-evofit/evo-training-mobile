@@ -12,6 +12,8 @@ interface LoginScreenProps {
   login: (email: string, password: string, confirmOther: ConfirmOtherAccount) => Promise<LoginResult>;
   /** A API encerrou a sessão anterior. */
   sessionEnded?: boolean;
+  /** Aviso no alto da tela, como "Pedido de apagamento recebido." (HIST-ET-027). Vale mais que o de sessão encerrada. */
+  notice?: string | null;
   onForgot: () => void;
   onInvite: () => void;
 }
@@ -24,7 +26,7 @@ function textOf(result: Exclude<LoginResult, { ok: true }>): string {
   return messages.login[result.reason] + retry;
 }
 
-export function LoginScreen({ login, sessionEnded = false, onForgot, onInvite }: LoginScreenProps) {
+export function LoginScreen({ login, sessionEnded = false, notice = null, onForgot, onInvite }: LoginScreenProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -55,7 +57,7 @@ export function LoginScreen({ login, sessionEnded = false, onForgot, onInvite }:
 
   return (
     <FormPage title={messages.login.title}>
-      {sessionEnded ? <Notice>{messages.login.sessionEnded}</Notice> : null}
+      {notice ? <Notice>{notice}</Notice> : sessionEnded ? <Notice>{messages.login.sessionEnded}</Notice> : null}
       <Field label={messages.login.email} value={email} onChangeText={setEmail} autoComplete="email" keyboardType="email-address" />
       <Field
         label={messages.login.password} value={password} onChangeText={setPassword} onSubmitEditing={submit}
