@@ -1,8 +1,10 @@
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo } from 'react';
+import { View } from 'react-native';
 import { api } from '@/core/api';
 import { useSession } from '@/core/auth';
 import { apiBaseUrl, createPhotoApi, platformPhotoDeps } from '@/core/media/photo-upload';
+import { MealAnalysisPanel } from '@/features/meals/analysis/analysis-panel';
 import { MealEditScreen } from '@/features/meals/meal-form';
 
 export default function MealRoute() {
@@ -14,13 +16,17 @@ export default function MealRoute() {
   const isAthlete = session.status === 'signedIn' && session.me.user.roles.athlete;
   const back = () => (router.canGoBack() ? router.back() : router.replace('/refeicoes'));
   return (
-    <MealEditScreen
-      mealId={mealId}
-      deps={deps}
-      isAthlete={isAthlete}
-      onDone={back}
-      onBack={back}
-      onConsent={() => router.push('/perfil/autorizacoes/health_diary')}
-    />
+    <View style={{ flex: 1 }}>
+      {/* HIST-ET-024: painel "Analisar" em cima do formulário da refeição. */}
+      <MealAnalysisPanel client={api} mealId={mealId} isAthlete={isAthlete} onConsent={() => router.push('/perfil/autorizacoes/meal_ai')} />
+      <MealEditScreen
+        mealId={mealId}
+        deps={deps}
+        isAthlete={isAthlete}
+        onDone={back}
+        onBack={back}
+        onConsent={() => router.push('/perfil/autorizacoes/health_diary')}
+      />
+    </View>
   );
 }

@@ -10,7 +10,7 @@ import { applyWodResult, handleWod, wodPackSection } from './mock-wod.mjs';
 // WOD do aluno (HIST-ET-022): a seção do pacote e a entidade do lote entram pelos registros do treino.
 registerPackSection(wodPackSection);
 registerEntity('wod_result', (op) => applyWodResult(op));
-import { handleMeals, mealsExtension } from './mock-meals.mjs'; // HIST-ET-023
+import { handleMeals, mealFeatures, mealsExtension } from './mock-meals.mjs'; // HIST-ET-023 e HIST-ET-024
 
 const PORT = 4316;
 const PASSWORD = 'senha-de-teste-10';
@@ -266,7 +266,8 @@ createServer(async (req, res) => {
       texts: KINDS.map((kind) => ({ kind, version: versionOf(kind), bodyPt: `Texto de teste de ${kind}, versão ${versionOf(kind)}.`, publishedAt: PUBLISHED })),
     });
   }
-  if (route === 'GET /v1/features') return send(200, { realPhotoAi: false, bodyFatEstimate: false });
+  // A chave `realPhotoAi` mora em `mock-meals.mjs` (HIST-ET-024), que a liga pelo `POST /__meals`. Nasce desligada.
+  if (route === 'GET /v1/features') return send(200, { realPhotoAi: mealFeatures().realPhotoAi, bodyFatEstimate: false });
   if (route === 'GET /v1/catalog/meta') return send(200, META);
   if (req.method === 'GET' && req.url.startsWith('/v1/catalog/exercises?')) {
     const query = new URL(req.url, 'http://mock').searchParams;

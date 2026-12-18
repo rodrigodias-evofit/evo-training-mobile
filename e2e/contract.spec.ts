@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { expect, test, type APIRequestContext } from '@playwright/test';
 
@@ -294,6 +295,72 @@ test('o WOD do aluno (rota 83, quadro, rota 81 com meta=1 e seção wods do paco
   const pack = await (await request.get(`${API}/v1/athletes/me/offline-pack`, { headers: { authorization: `Bearer ${token}` } })).json();
   expect(pack.wods).toHaveLength(2);
   for (const wod of pack.wods) expect(differences({ $ref: '#/components/schemas/AthleteWodDto' }, wod)).toEqual([]);
+});
+
+test('a análise de refeição (rotas 84, 86 e 87) responde no formato exato do contrato', async ({ request }) => {
+  await request.post(`${API}/__reset`);
+  let token = '';
+  const call = caller(request, () => token);
+  ({ token } = await call('POST', '/v1/auth/login', 200, { email: 'aluno@exemplo.test', password: 'senha-de-teste-10', client: 'mobile' }));
+  const authorization = `Bearer ${token}`;
+  const setMeals = async (data: object) => expect((await request.post(`${API}/__meals`, { data })).status()).toBe(204);
+  const mealId = '00000000-0000-7000-8000-000000024001';
+  const template = '/v1/athletes/me/meals/{mealId}/analysis';
+  const path = `/v1/athletes/me/meals/${mealId}/analysis`;
+  const read = () => call('GET', `/v1/athletes/me/meals?mealId=${mealId}`, 200, undefined, '/v1/athletes/{athleteId}/meals');
+  // Rota 86 com a chave de idempotência (o `call` não manda cabeçalho próprio).
+  const ask = async (status: number, key: string | null = randomUUID()) => {
+    const response = await request.post(API + path, { data: {}, headers: { authorization, ...(key ? { 'idempotency-key': key } : {}) } });
+    expect(response.status(), `POST ${path}`).toBe(status);
+    const body = await response.json();
+    expect(differences(contract.paths[template]!.post!.responses[status]!.content!['application/json']!.schema, body)).toEqual([]);
+    return body;
+  };
+  const sync = async (rev: number, photoId: string | null) => {
+    const data = { eatenAt: '2026-12-17T15:00:00.000Z', kind: 'lunch', description: 'Refeição de teste', kcal: null, proteinG: null, carbsG: null, fatG: null, photoId };
+    const answer = await call('POST', '/v1/sync/batch', 200, { deviceId: randomUUID(), ops: [{ seq: rev, entity: 'meal', id: mealId, rev, deleted: false, data }] });
+    expect(answer.results[0].result).toBe('applied');
+  };
+
+  await ask(422, null);
+  expect((await ask(403)).error.code).toBe('FEATURE_DISABLED');
+  await setMeals({ realPhotoAi: true });
+  expect(await call('GET', '/v1/features', 200)).toEqual({ realPhotoAi: true, bodyFatEstimate: false });
+  expect((await ask(403)).error.details).toEqual([{ kinds: ['meal_ai'] }]);
+  await setMeals({ mealAi: 'granted' });
+  expect((await ask(403)).error.details).toEqual([{ kinds: ['health_diary'] }]);
+  await setMeals({ diary: 'granted' });
+  expect((await ask(404)).error.code).toBe('NOT_FOUND');
+  await sync(1, null);
+  expect((await ask(422)).error.code).toBe('VALIDATION_FAILED');
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
+  const photo = await request.post(`${API}/v1/athletes/me/photos`, {
+    headers: { authorization }, multipart: { file: { name: 'foto.jpg', mimeType: 'image/jpeg', buffer: jpeg }, purpose: 'meal' },
+  });
+  expect(photo.status()).toBe(201);
+  await sync(2, (await photo.json()).id);
+
+  const key = randomUUID();
+  const created = await ask(202, key);
+  expect(await ask(202, key)).toEqual(created);
+  expect((await ask(409)).error.code).toBe('CONFLICT');
+  const confirm = `${path}/confirm`;
+  const values = { kcal: 480, proteinG: 40.5, carbsG: 52, fatG: 9 };
+  // Sem análise ready, a rota 87 recusa. A análise pendente termina depois da leitura seguinte da rota 84.
+  expect((await call('POST', confirm, 409, values, `${template}/confirm`)).error.code).toBe('CONFLICT');
+  expect((await read()).items[0].analysis).toMatchObject({ id: created.analysisId, status: 'pending', kcalEst: null });
+  expect((await read()).items[0].analysis).toMatchObject({ status: 'ready', kcalEst: 465, marginPct: 25, disclaimerCode: 'ESTIMATE_CHECK_BEFORE_SAVE' });
+  expect((await read()).items[0]).toMatchObject({ kcal: null, rev: 2, source: 'manual' }); // a estimativa não muda a refeição
+  for (const wrong of [{ ...values, kcal: -1 }, { ...values, kcal: 10_001 }, { ...values, extra: 1 }, { kcal: 1 }]) {
+    await call('POST', confirm, 400, wrong, `${template}/confirm`);
+  }
+  expect(await call('POST', confirm, 200, values, `${template}/confirm`)).toMatchObject({ ...values, rev: 3, source: 'ai', confirmed: true, analysis: { status: 'confirmed' } });
+
+  await setMeals({ outcome: 'AI_TIMEOUT' });
+  await ask(202);
+  await read();
+  expect((await read()).items[0].analysis).toMatchObject({ status: 'failed', failureCode: 'AI_TIMEOUT', foods: null });
+  expect((await read()).items[0]).toMatchObject({ kcal: 480, rev: 3 });
 });
 
 test('a conferência acusa campo a menos, campo a mais, tipo e formato errados', () => {
