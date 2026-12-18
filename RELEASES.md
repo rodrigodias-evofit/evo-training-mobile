@@ -1,5 +1,17 @@
 # Versões
 
+## v0.7.1 | 18/12/2026 | Correções da auditoria de segurança
+
+**Entrou**
+- Teto de fotos: o aluno vê "Você chegou ao limite de fotos. Apague uma foto para enviar outra." e não fica tentando de novo. A refeição pode ser salva sem a foto.
+- O quadro do WOD funciona sem o id dos colegas.
+- As fotos guardadas no aparelho são apagadas ao sair da conta.
+- Scripts de instalação desligados, e o Dependabot só propõe correção nos módulos do SDK do Expo.
+
+**Testes:** 770 testes rápidos e a exportação Android passaram.
+
+**Como voltar:** publique de novo a versão 0.7.0. Nenhuma versão foi para as lojas.
+
 ## v0.7.0 | 18/12/2026 | Sprint 6, evolução e direitos do titular
 
 **Entrou**
