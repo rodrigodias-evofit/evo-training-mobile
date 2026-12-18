@@ -30,6 +30,15 @@ const WodIcon = ({ color, size }: { color: ColorValue; size: number }) => (
   </View>
 );
 
+// HIST-ET-023: prato visto de cima.
+const MealIcon = ({ color, size }: { color: ColorValue; size: number }) => (
+  <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+    <View style={{ width: size * 0.85, height: size * 0.85, borderRadius: size, borderWidth: 2, borderColor: color, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: size * 0.4, height: size * 0.4, borderRadius: size, borderWidth: 2, borderColor: color }} />
+    </View>
+  </View>
+);
+
 const isCurrentUser = (userId: string) => {
   const session = auth.getState();
   return session.status === 'signedIn' && session.me.user.id === userId;
@@ -72,6 +81,8 @@ export default function TabsLayout() {
           <Tabs.Screen name="semana" options={{ title: messages.tabs.week, headerShown: false, tabBarIcon: WeekIcon }} />
           <Tabs.Screen name="wod" options={{ title: messages.tabs.wod, headerShown: false, tabBarIcon: WodIcon }} />
           <Tabs.Screen name="perfil" options={{ title: messages.tabs.profile, headerShown: false, tabBarIcon: ProfileIcon }} />
+          {/* HIST-ET-023: refeições. O cabeçalho é da pilha em `refeicoes/_layout.tsx`. */}
+          <Tabs.Screen name="refeicoes" options={{ title: messages.meals.tab, headerShown: false, tabBarIcon: MealIcon }} />
         </Tabs>
       </SessionWeek>
     </SessionGate>

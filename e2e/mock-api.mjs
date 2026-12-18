@@ -1,14 +1,16 @@
 // API de mentira para o teste de ponta a ponta. CORS aberto: use só em teste.
 // `e2e/contract.spec.ts` confere cada resposta com `contract/openapi.json`.
+import { Buffer } from 'node:buffer'; // HIST-ET-023: corpo cru da rota 88
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { emptyWeek, weekScenario } from './mock-week.mjs';
-import { handleTraining, registerEntity, registerPackSection } from './mock-training.mjs';
+import { extendTraining, handleTraining, registerEntity, registerPackSection } from './mock-training.mjs';
 import { applyWodResult, handleWod, wodPackSection } from './mock-wod.mjs';
 
 // WOD do aluno (HIST-ET-022): a seção do pacote e a entidade do lote entram pelos registros do treino.
 registerPackSection(wodPackSection);
 registerEntity('wod_result', (op) => applyWodResult(op));
+import { handleMeals, mealsExtension } from './mock-meals.mjs'; // HIST-ET-023
 
 const PORT = 4316;
 const PASSWORD = 'senha-de-teste-10';
@@ -114,6 +116,14 @@ async function readJson(req) {
   }
 }
 
+// HIST-ET-023: corpo cru (multipart da rota 88) e refeições no pacote e na rota 64.
+async function readBody(req) {
+  const chunks = [];
+  for await (const chunk of req) chunks.push(chunk);
+  return Buffer.concat(chunks);
+}
+extendTraining(mealsExtension);
+
 createServer(async (req, res) => {
   const send = (status, body, headers = {}) => {
     res.writeHead(status, {
@@ -131,6 +141,7 @@ createServer(async (req, res) => {
   const route = `${req.method} ${req.url}`;
   const findSession = (r) => sessions.find(({ token }) => r.headers.authorization === `Bearer ${token}`) ?? null;
   if (await handleWod(req, res, { readJson, sessionOf: findSession })) return;
+  if (await handleMeals(req, res, { readJson, readBody, sessionOf: findSession })) return; // HIST-ET-023
   if (await handleTraining(req, res, { readJson, sessionOf: findSession, setWeek: (email, week) => weeks.set(email, week) })) return;
   if (req.method === 'OPTIONS') return send(204);
   if (route === 'GET /healthz') return send(200, { ok: true });
