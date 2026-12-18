@@ -12,6 +12,27 @@ updates:
     open-pull-requests-limit: 3
     cooldown:
       default-days: 3
+    # react e react-dom só funcionam na mesma versão: sobem juntos num pedido só.
+    # O SDK do Expo fixa as versões de react, react-native e dos módulos nativos. Eles mudam de minor ou major
+    # só na troca de SDK, com `npx expo install --fix`; aqui o Dependabot propõe apenas correção (patch).
+    groups:
+      react:
+        patterns: ["react", "react-dom", "react-test-renderer"]
+      expo-sdk:
+        patterns: ["expo", "expo-*", "@expo/*", "react-native", "react-native-*", "@react-native/*"]
+    ignore:
+      - dependency-name: "react"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "react-dom"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "expo"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "expo-*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "react-native"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "react-native-*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
