@@ -3,7 +3,12 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { emptyWeek, weekScenario } from './mock-week.mjs';
-import { handleTraining } from './mock-training.mjs';
+import { handleTraining, registerEntity, registerPackSection } from './mock-training.mjs';
+import { applyWodResult, handleWod, wodPackSection } from './mock-wod.mjs';
+
+// WOD do aluno (HIST-ET-022): a seção do pacote e a entidade do lote entram pelos registros do treino.
+registerPackSection(wodPackSection);
+registerEntity('wod_result', (op) => applyWodResult(op));
 
 const PORT = 4316;
 const PASSWORD = 'senha-de-teste-10';
@@ -125,6 +130,7 @@ createServer(async (req, res) => {
 
   const route = `${req.method} ${req.url}`;
   const findSession = (r) => sessions.find(({ token }) => r.headers.authorization === `Bearer ${token}`) ?? null;
+  if (await handleWod(req, res, { readJson, sessionOf: findSession })) return;
   if (await handleTraining(req, res, { readJson, sessionOf: findSession, setWeek: (email, week) => weeks.set(email, week) })) return;
   if (req.method === 'OPTIONS') return send(204);
   if (route === 'GET /healthz') return send(200, { ok: true });

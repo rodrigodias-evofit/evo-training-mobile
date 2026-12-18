@@ -266,6 +266,36 @@ test('a semana do aluno responde no formato exato do contrato', async ({ request
   expect((await request.post(`${API}/__week`, { data: { email, scenario: 'outro' } })).status()).toBe(400);
 });
 
+test('o WOD do aluno (rota 83, quadro, rota 81 com meta=1 e seção wods do pacote) responde no formato exato do contrato', async ({ request }) => {
+  await request.post(`${API}/__reset`);
+  let token = '';
+  const call = caller(request, () => token);
+  const list = '/v1/athletes/me/wods';
+  const fran = '00000000-0000-7000-8000-0000000c0001';
+  const amrap = '00000000-0000-7000-8000-0000000c0002';
+  await call('GET', list, 401);
+  ({ token } = await call('POST', '/v1/auth/login', 200, { email: 'treinador@exemplo.test', password: 'senha-de-teste-10', client: 'mobile' }));
+  await call('GET', list, 403);
+  ({ token } = await call('POST', '/v1/auth/login', 200, { email: 'aluno@exemplo.test', password: 'senha-de-teste-10', client: 'mobile' }));
+  const { items } = await call('GET', list, 200);
+  expect(items.map(({ id }: { id: string }) => id)).toEqual([fran, amrap]);
+  for (const { id } of items) {
+    await call('GET', `/v1/wods/${id}/board`, 200, undefined, '/v1/wods/{wodId}/board');
+    await call('GET', `/v1/wods/${id}/pdf?meta=1`, 200, undefined, '/v1/wods/{wodId}/pdf');
+  }
+  const notReady = await request.get(`${API}/v1/wods/${amrap}/pdf`, { headers: { authorization: `Bearer ${token}` } });
+  expect(notReady.status()).toBe(409);
+  expect((await notReady.json()).error.code).toBe('PDF_NOT_READY');
+  await call('GET', '/v1/wods/00000000-0000-7000-8000-0000000c0fff/board', 404, undefined, '/v1/wods/{wodId}/board');
+  const file = await request.get(`${API}/v1/wods/${fran}/pdf`, { headers: { authorization: `Bearer ${token}` } });
+  expect(file.headers()['content-type']).toBe('application/pdf');
+  expect(file.headers()['content-disposition']).toMatch(/^attachment; filename="[A-Za-z0-9_]{1,80}\.pdf"$/);
+  // A seção `wods` do pacote tem a forma de cada item da rota 83 (x-sections do contrato).
+  const pack = await (await request.get(`${API}/v1/athletes/me/offline-pack`, { headers: { authorization: `Bearer ${token}` } })).json();
+  expect(pack.wods).toHaveLength(2);
+  for (const wod of pack.wods) expect(differences({ $ref: '#/components/schemas/AthleteWodDto' }, wod)).toEqual([]);
+});
+
 test('a conferência acusa campo a menos, campo a mais, tipo e formato errados', () => {
   const schema = { $ref: '#/components/schemas/SessionItem' };
   const good = { id: '00000000-0000-7000-8000-000000000001', client: 'web', deviceLabel: null, lastUsedAt: '2026-12-17T12:00:00.000Z', current: true };

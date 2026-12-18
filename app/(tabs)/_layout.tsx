@@ -24,6 +24,12 @@ const WeekIcon = ({ color, size }: { color: ColorValue; size: number }) => (
   </View>
 );
 
+const WodIcon = ({ color, size }: { color: ColorValue; size: number }) => (
+  <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+    <View style={{ width: size * 0.8, height: size * 0.3, borderRadius: 2, backgroundColor: color }} />
+  </View>
+);
+
 const isCurrentUser = (userId: string) => {
   const session = auth.getState();
   return session.status === 'signedIn' && session.me.user.id === userId;
@@ -62,8 +68,9 @@ export default function TabsLayout() {
               tabBarIcon: ({ color, size }) => <Image source={homeIcon} tintColor={color as string} style={{ width: size, height: size }} />,
             }}
           />
-          {/* O cabeçalho é da pilha em `semana/_layout.tsx` e em `perfil/_layout.tsx`. */}
+          {/* O cabeçalho é da pilha em `semana/_layout.tsx`, `wod/_layout.tsx` e `perfil/_layout.tsx`. */}
           <Tabs.Screen name="semana" options={{ title: messages.tabs.week, headerShown: false, tabBarIcon: WeekIcon }} />
+          <Tabs.Screen name="wod" options={{ title: messages.tabs.wod, headerShown: false, tabBarIcon: WodIcon }} />
           <Tabs.Screen name="perfil" options={{ title: messages.tabs.profile, headerShown: false, tabBarIcon: ProfileIcon }} />
         </Tabs>
       </SessionWeek>
