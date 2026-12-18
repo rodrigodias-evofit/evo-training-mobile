@@ -66,6 +66,12 @@ export const measurementEntity = (diary) => (op, email) => {
 const order = ([idA, a], [idB, b]) =>
   b.data.measuredOn.localeCompare(a.data.measuredOn) || b.receivedAt.localeCompare(a.receivedAt) || idB.localeCompare(idA);
 
+/** A medida mais recente do aluno no dia (ordem da rota 92), para a comparação do álbum (HIST-ET-026, rota 94). Nula sem medida. */
+export function measurementOn(email, day) {
+  const [found] = [...state.rows.entries()].filter(([, row]) => row.email === email && row.data.measuredOn === day).sort(order);
+  return found ? dtoOf(found[0], found[1]) : null;
+}
+
 /**
  * Atende a rota 92 e os controles do teste. Devolve `true` quando respondeu.
  * `ctx`: `readJson(req)`, `sessionOf(req)` e `diary()`.

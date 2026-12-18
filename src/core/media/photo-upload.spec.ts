@@ -46,6 +46,22 @@ describe('rotas 88 e 89 no aparelho', () => {
     }
   });
 
+  it('HIST-ET-026: a foto do álbum vai com purpose=album, angle e takenOn; a de refeição continua sem eles', async () => {
+    const seen: Record<string, unknown>[] = [];
+    server.use(http.post(`${API}/v1/athletes/me/photos`, async ({ request }) => {
+      const form = (await request.formData()) as unknown as { get(name: string): unknown };
+      seen.push({ purpose: form.get('purpose'), angle: form.get('angle'), takenOn: form.get('takenOn'), name: (form.get('file') as File).name });
+      return HttpResponse.json({ id: uuid(56), purpose: 'album', angle: 'front', takenOn: '2027-01-10', width: 10, height: 10, bytes: 6, createdAt: '2027-03-01T12:00:00.000Z' }, { status: 201 });
+    }));
+    const api = createPhotoApi(client, API, true);
+    expect(await api.upload(photo, { angle: 'front', takenOn: '2027-01-10' })).toMatchObject({ ok: true, photo: { purpose: 'album', angle: 'front' } });
+    await api.upload(photo);
+    expect(seen).toEqual([
+      { purpose: 'album', angle: 'front', takenOn: '2027-01-10', name: 'foto.jpg' },
+      { purpose: 'meal', angle: null, takenOn: null, name: 'refeicao.jpg' },
+    ]);
+  });
+
   it('link: junta o endereço da API ao caminho da rota 90; outro endereço nunca vira imagem', async () => {
     const path = `/v1/photos/${uuid(55)}/content?exp=1800000000&u=${uuid(1)}.${uuid(2)}&sig=${'a'.repeat(64)}`;
     server.use(http.get(`${API}/v1/photos/${uuid(55)}/link`, () => HttpResponse.json({ url: path, expiresAt: '2027-03-01T12:05:00.000Z' })));

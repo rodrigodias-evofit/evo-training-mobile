@@ -12,6 +12,7 @@ export const PACK_KEYS = { pack: 'pack', etag: 'pack.etag', fetchedAt: 'pack.fet
 export const CONSENT_LOCAL_DATA: Readonly<Partial<Record<ConsentKind, readonly string[]>>> = {
   health: ['pain_alert'],
   health_diary: ['meal', 'measurement'], // HIST-ET-023 e HIST-ET-025
+  album: ['album_photo'], // HIST-ET-026: só a cópia dos metadados do álbum; a imagem nunca fica no aparelho
 };
 
 /** Autorização de que a entidade depende; nulo quando ela não depende de nenhuma. */

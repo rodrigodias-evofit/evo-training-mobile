@@ -390,6 +390,56 @@ test('as medidas (rota 92 e a entidade measurement da rota 64) respondem no form
   expect((await list('')).items).toEqual([]);
 });
 
+test('o álbum (rota 88 com purpose=album, rotas 93 a 96) responde no formato exato do contrato', async ({ request }) => {
+  await request.post(`${API}/__reset`);
+  let token = '';
+  const call = caller(request, () => token);
+  ({ token } = await call('POST', '/v1/auth/login', 200, { email: 'aluno@exemplo.test', password: 'senha-de-teste-10', client: 'mobile' }));
+  const authorization = `Bearer ${token}`;
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+  const upload = async (status: number, fields: Record<string, string>) => {
+    const response = await request.post(`${API}/v1/athletes/me/photos`, {
+      headers: { authorization }, multipart: { file: { name: 'foto.jpg', mimeType: 'image/jpeg', buffer: Buffer.from([0xff, 0xd8, 0xff, 0xd9]) }, ...fields },
+    });
+    expect(response.status(), `POST /v1/athletes/me/photos ${status}`).toBe(status);
+    const body = await response.json();
+    expect(differences(contract.paths['/v1/athletes/me/photos']!.post!.responses[status]!.content!['application/json']!.schema, body)).toEqual([]);
+    return body;
+  };
+  const list = (status: number, athleteId = 'me', query = '') => call('GET', `/v1/athletes/${athleteId}/album${query}`, status, undefined, '/v1/athletes/{athleteId}/album');
+  const compare = (status: number, a: string, b: string) => call('GET', `/v1/athletes/me/album/compare?a=${a}&b=${b}`, status, undefined, '/v1/athletes/me/album/compare');
+  const remove = (status: number, ids?: string) => call('DELETE', `/v1/athletes/me/album${ids ? `?ids=${ids}` : ''}`, status, undefined, '/v1/athletes/me/album');
+
+  expect((await upload(403, { purpose: 'album', angle: 'front', takenOn: day })).error.details).toEqual([{ kinds: ['album'] }]);
+  expect((await list(403)).error.details).toEqual([{ kinds: ['album'] }]);
+  expect((await request.post(`${API}/__meals`, { data: { album: 'granted' } })).status()).toBe(204);
+  await upload(422, { purpose: 'album', angle: 'top', takenOn: day });
+  await upload(422, { purpose: 'album', angle: 'front', takenOn: '1999-12-31' });
+  const front = await upload(201, { purpose: 'album', angle: 'front', takenOn: day });
+  expect(front).toMatchObject({ purpose: 'album', angle: 'front', takenOn: day });
+  const side = await upload(201, { purpose: 'album', angle: 'side', takenOn: day });
+  const old = await upload(201, { purpose: 'album', angle: 'front', takenOn: '2026-01-02' });
+  expect((await list(200, 'me', '?limit=100')).items.map(({ photoId }: { photoId: string }) => photoId)).toEqual([side.id, front.id, old.id]);
+  await list(400, 'me', '?limit=101');
+  await list(404, '00000000-0000-7000-8000-000000026999');
+  await call('GET', `/v1/photos/${front.id}/link`, 200, undefined, '/v1/photos/{photoId}/link');
+
+  const pair = await compare(200, front.id, old.id);
+  expect([pair.a.photoId, pair.b.photoId, pair.a.measurements]).toEqual([front.id, old.id, null]);
+  expect((await compare(422, front.id, side.id)).error.code).toBe('COMPARE_INVALID');
+  expect((await compare(422, front.id, front.id)).error.code).toBe('COMPARE_INVALID');
+  await compare(404, front.id, '00000000-0000-7000-8000-000000026999');
+  expect((await call('POST', '/v1/athletes/me/body-fat', 403, {})).error.code).toBe('FEATURE_DISABLED');
+
+  expect(await remove(202, side.id)).toEqual({ deleted: 1 });
+  await remove(404, '00000000-0000-7000-8000-000000026999');
+  await remove(400, 'nao-e-id');
+  expect((await request.post(`${API}/__meals`, { data: { album: 'revoked' } })).status()).toBe(204);
+  expect(await remove(202)).toEqual({ deleted: 2 }); // apagar não depende da autorização (L-22)
+  expect((await request.post(`${API}/__meals`, { data: { album: 'granted' } })).status()).toBe(204);
+  expect(await list(200)).toEqual({ items: [], nextCursor: null });
+});
+
 test('a conferência acusa campo a menos, campo a mais, tipo e formato errados', () => {
   const schema = { $ref: '#/components/schemas/SessionItem' };
   const good = { id: '00000000-0000-7000-8000-000000000001', client: 'web', deviceLabel: null, lastUsedAt: '2026-12-17T12:00:00.000Z', current: true };
