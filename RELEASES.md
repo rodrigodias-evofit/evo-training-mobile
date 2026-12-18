@@ -1,5 +1,18 @@
 # Versões
 
+## v0.5.0 | 17/12/2026 | Sprint 4, PDF da semana e treino sem internet
+
+**Entrou**
+- Treino sem internet: o aluno abre o dia, salva séries e alerta de dor sem rede, e o aplicativo envia tudo quando a rede volta, sem duplicar.
+- Antes de sair da conta, o aplicativo avisa se há registro não enviado. Ao entrar com outra conta, pergunta antes de apagar os registros do aparelho.
+
+**Testes:** 530 testes e 37 no navegador, na verificação completa do GitHub. Também passou o ciclo completo de ponta a ponta (HIST-ET-020), com API, banco, serviço de PDF, web e aplicativo reais.
+
+**Sem teste ou com limite conhecido**
+- O aplicativo instalado e o banco cifrado no aparelho (TP-8). O teste usou a versão de navegador.
+
+**Como voltar:** Instale a v0.4.0. Registros ainda não enviados ficam no aparelho.
+
 ## v0.4.0 | 17/12/2026 | Sprint 3, semana do aluno, IA, revisão e aprovação
 
 **Entrou**
