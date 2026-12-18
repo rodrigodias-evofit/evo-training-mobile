@@ -1,5 +1,5 @@
 import type { LocalStore, OutboxItem } from '@/core/db/local-store';
-import { ALL, dropDeadNotes, forgetItems, listDead } from './outbox';
+import { ALL, dropDeadNotes, forgetItems, listDead, SYNC_KEYS } from './outbox';
 import type { ConsentKind, OfflinePack, PackApi } from './types';
 
 /** Chaves `kv` do pacote sem internet (rota 63). */
@@ -9,7 +9,10 @@ export const PACK_KEYS = { pack: 'pack', etag: 'pack.etag', fetchedAt: 'pack.fet
  * Entidades guardadas no aparelho que dependem de uma autorização (L-49, L-55).
  * As histórias 023 a 026 acrescentam as próprias entidades a este mapa.
  */
-export const CONSENT_LOCAL_DATA: Readonly<Partial<Record<ConsentKind, readonly string[]>>> = { health: ['pain_alert'] };
+export const CONSENT_LOCAL_DATA: Readonly<Partial<Record<ConsentKind, readonly string[]>>> = {
+  health: ['pain_alert'],
+  health_diary: ['meal'], // HIST-ET-023
+};
 
 /** Autorização de que a entidade depende; nulo quando ela não depende de nenhuma. */
 export function consentKindOf(entity: string): ConsentKind | null {
@@ -48,6 +51,10 @@ export async function refreshPack(api: PackApi, store: LocalStore, now: () => nu
     await store.put(PACK_KEYS.fetchedAt, new Date(now()).toISOString());
     if (answer.status === 304) return 'unchanged';
     await store.put(PACK_KEYS.pack, JSON.stringify(answer.pack));
+    // HIST-ET-023 (L-113): a recusa por autorização prende o item até chegar um pacote novo. Pacote novo chegou: as marcas saem.
+    // Comparar só o ETag falha quando a autorização vai e volta (granted, stale, granted): o conteúdo, e o ETag, ficam iguais.
+    // O pacote ainda decide sozinho (`heldByPack`): sem `granted`, o item continua retido.
+    await store.del(SYNC_KEYS.consentHeld);
     if (answer.etag === null) await store.del(PACK_KEYS.etag);
     else await store.put(PACK_KEYS.etag, answer.etag);
     await cleanRevoked(store, answer.pack);

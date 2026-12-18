@@ -15,6 +15,10 @@ const ROUTES = ['/v1/athletes/me/offline-pack', '/v1/sync/batch'];
 /** Hoje em Brasília, em AAAA-MM-DD. */
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
 
+// HIST-ET-023: outra história pode somar o próprio dado ao pacote e uma entidade à rota 64.
+let extension = null;
+export const extendTraining = (next) => void (extension = next);
+
 let state;
 function reset() {
   state = {
@@ -35,11 +39,12 @@ function packNow(email = null) {
   const pack = JSON.parse(FIXTURE.replaceAll('__TODAY__', today()));
   if (email !== null && !state.trainingEmails.has(email)) pack.weeks.current = null; // o pacote segue a semana do próprio aluno
   pack.consents.health = state.health;
+  extension?.pack(pack);
   pack.generatedAt = new Date().toISOString();
   return pack;
 }
 // O ETag muda com o dia e com a autorização; `generatedAt` fica fora dele, como no contrato.
-const etagNow = (email) => `"${ETAG_BASE}-${today()}-${state.health}-${state.trainingEmails.has(email) ? 'semana' : 'vazio'}"`;
+const etagNow = (email) => `"${ETAG_BASE}-${today()}-${state.health}-${state.trainingEmails.has(email) ? 'semana' : 'vazio'}${extension?.etag() ?? ''}"`;
 /** Resposta de `weeks/current` coerente com o pacote: a semana começa hoje e hoje é o dia 1. */
 export const trainingWeek = () => ({
   current: packNow().weeks.current, next: null, republished: false, today: today(), timezone: 'America/Sao_Paulo', todayDayIndex: 1,
@@ -68,6 +73,8 @@ function apply(op) {
   const known = state.records.get(op.id);
   const base = { seq: op.seq, entity: op.entity, id: op.id };
   if (known && known.entity !== op.entity) return { ...base, result: 'rejected', action: 'retry_with_new_id', code: 'ID_CONFLICT' };
+  const extra = extension?.apply(op, base);
+  if (extra) return extra;
   if (op.entity === 'pain_alert' && state.health !== 'granted') {
     return { ...base, result: 'rejected', action: 'retry_after_consent', code: 'CONSENT_REQUIRED' };
   }
