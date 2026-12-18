@@ -67,7 +67,7 @@ it('o cliente lê o vault a cada chamada, envia X-Evo-Client e não escreve o to
   await client.GET('/healthz');
 
   expect(sent.map((headers) => headers.get('authorization'))).toEqual([null, `Bearer ${TOKEN}`, null]);
-  expect(sent.every((headers) => headers.get('x-evo-client') === 'mobile/0.5.0')).toBe(true);
+  expect(sent.every((headers) => headers.get('x-evo-client') === 'mobile/0.6.0')).toBe(true);
   expect(JSON.stringify(logs.map((spy) => spy.mock.calls))).not.toContain(TOKEN);
   vi.unstubAllGlobals();
   vi.restoreAllMocks();

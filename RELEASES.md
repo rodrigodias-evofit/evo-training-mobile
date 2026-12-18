@@ -1,5 +1,20 @@
 # Versões
 
+## v0.6.0 | 18/12/2026 | Sprint 5, WOD, refeições e análise por IA
+
+**Entrou**
+- WOD do dia, registro de resultado (também sem internet) e quadro da turma só com quem ativou a opção.
+- Refeições com foto: a foto é reduzida para 1600 px e perde o EXIF e o GPS antes do envio.
+- Análise de refeição por IA: o botão só aparece com a chave de recurso, a autorização e internet. A estimativa só vira valor da refeição depois de "Confirmar".
+
+**Testes:** 630 testes e 47 no navegador. Também passou o teste real do sprint 5, com API, banco, serviço de PDF, web e aplicativo reais: turma e WOD com PDF, resultado e quadro, refeição com foto cifrada e sem EXIF, acesso do treinador com e sem autorização e revogação.
+
+**Sem teste ou com limite conhecido**
+- O aplicativo instalado, a câmera real e o banco cifrado no aparelho (TP-8). O teste usou a versão de navegador.
+- Na versão de navegador, um toque em "Salvar" logo depois da foto pode ser ignorado (sem perda de dado).
+
+**Como voltar:** Instale a v0.5.0. Registros ainda não enviados ficam no aparelho.
+
 ## v0.5.0 | 17/12/2026 | Sprint 4, PDF da semana e treino sem internet
 
 **Entrou**
