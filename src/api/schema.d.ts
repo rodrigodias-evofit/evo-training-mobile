@@ -1048,6 +1048,350 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/cohorts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Turmas da equipe, da mais nova para a mais antiga. O treinador vê em members só os alunos vinculados a ele; o administrador vê todos; memberCount é sempre o total */
+        get: operations["listCohorts"];
+        put?: never;
+        /** Criar turma com a lista de alunos (cada aluno ativo e vinculado ao treinador) */
+        post: operations["createCohort"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cohorts/{cohortId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Arquivar turma (os WOD da turma continuam; repetir responde 404) */
+        delete: operations["archiveCohort"];
+        options?: never;
+        head?: never;
+        /** Renomear turma ativa */
+        patch: operations["updateCohort"];
+        trace?: never;
+    };
+    "/v1/cohorts/{cohortId}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Trocar a lista de alunos da turma. Só os alunos que o treinador enxerga entram na troca; os outros membros ficam */
+        put: operations["setCohortMembers"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/wods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** WOD da equipe, do mais novo para o mais antigo */
+        get: operations["listWods"];
+        put?: never;
+        /** Criar WOD como rascunho */
+        post: operations["createWod"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/wods/{wodId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** WOD com as sugestões de conversão por equipamento ausente (sem nome de aluno) */
+        get: operations["getWod"];
+        /** Trocar a estrutura inteira de um rascunho */
+        put: operations["updateWod"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/wods/{wodId}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publicar o rascunho (o WOD publicado não muda mais) */
+        post: operations["publishWod"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/wods/{wodId}/duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Copiar a estrutura para um novo rascunho (título com sufixo " (cópia)") */
+        post: operations["duplicateWod"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/wods/{wodId}/board": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Quadro de resultados: Rx antes de escalado. O treinador vê todos com nome; o aluno vê o próprio e quem ativou aparecer no quadro */
+        get: operations["getWodBoard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/wods/{wodId}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Baixar o PDF do WOD, ou consultar o estado dele com meta=1
+         * @description Vale o último artefato do WOD (por created_at). Sem meta: devolve o arquivo (application/pdf) só com o artefato em ready, com Content-Disposition attachment e o nome do artefato, Cache-Control private, no-store e ETag igual ao SHA-256 dos bytes, entre aspas. Sem arquivo para entregar, a rota responde 409: PDF_NOT_READY quando não há artefato, ele está em pending, rendering ou failed, ou o objeto sumiu do armazenamento (para o aluno também em qa_failed); PDF_QA_FAILED só para o treinador, com os problemas e as sugestões em details. Com meta=1: responde sempre 200 com o estado em JSON, também sem artefato (status none, artifactId nulo), para a tela decidir o que mostrar sem tratar erro. Para o aluno, qa_failed aparece como failed, problems é sempre lista vazia e failureCode é sempre nulo. O treinador acessa qualquer WOD published da equipe. O aluno acessa só WOD published visível a ele (da equipe inteira ou de uma turma dele). Rascunho, WOD arquivado, de outra turma ou de outra equipe: 404.
+         */
+        get: operations["getWodPdf"];
+        put?: never;
+        /**
+         * Pedir o PDF de um WOD publicado (também para gerar de novo)
+         * @description Só de WOD published da equipe. Cria o artefato em pending e enfileira o trabalho pdf.render na mesma transação; responde 202. A tela consulta a rota 81 com meta=1 a cada 3 segundos enquanto o estado for pending ou rendering. Se o último artefato do WOD já está em pending ou rendering, a rota devolve esse mesmo artefato e não cria outro (status diz qual dos dois). Nos outros casos (ready, qa_failed, failed ou sem artefato) cria um artefato novo, e o último por created_at passa a valer. A mesma Idempotency-Key não cria outro artefato. O PDF do WOD tem 1 página. Ele não leva as observações do WOD (notes), nome de aluno, resultado nem dado de saúde.
+         */
+        post: operations["requestWodPdf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/athletes/me/wods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * WOD publicados visíveis ao aluno, com o resultado dele e o estado do PDF
+         * @description O aluno é o do token. A lista traz os WOD published da equipe inteira e das turmas do aluno, publicados nos últimos sinceDays dias (padrão 14), por publishedAt, do mais novo para o mais antigo. Cada item traz allowedResultKinds (os tipos de resultado que o formato aceita; lista vazia quando o formato não tem resultado), myResult (o resultado ativo do aluno, ou nulo) e pdf.status. O item não leva autor, id de turma nem resultado de outro aluno. O pacote sem internet (rota 63) traz a mesma lista, com sinceDays 14, na chave wods.
+         */
+        get: operations["listAthleteWods"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/athletes/{athleteId}/meals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Refeições do aluno (dado de saúde), da mais recente para a mais antiga
+         * @description athleteId aceita me (só o aluno). O próprio aluno lê só com a autorização health_diary em vigor. O treinador com vínculo ativo lê só com health e health_diary em vigor. Vale só a autorização concedida na versão vigente do texto. Administrador sem papel de treinador nunca lê refeição. from e to são dias do calendário no fuso da equipe, inclusive, aplicados ao dia de eatenAt. mealId devolve só essa refeição (lista com 0 ou 1 item). Ordem: eatenAt decrescente. Refeição apagada não aparece. analysis só vem preenchido para o próprio aluno. Para o treinador é sempre nulo, porque estimativa não confirmada não é dado do acompanhamento.
+         */
+        get: operations["listAthleteMeals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/athletes/{athleteId}/meals/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Resumo de um dia de refeições do aluno (dado de saúde)
+         * @description Mesma regra de acesso da rota 84. date é o dia no fuso da equipe; a refeição entra no dia de eatenAt nesse fuso. totals soma só as refeições confirmadas; valor nulo não soma. withoutValueCount conta as refeições confirmadas com kcal, proteinG, carbsG e fatG todos nulos. items traz todas as refeições do dia, por eatenAt crescente. Dia sem refeição: totais 0 e lista vazia.
+         */
+        get: operations["getAthleteMealSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/athletes/me/meals/{mealId}/analysis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pedir a estimativa da refeição pela foto (IA)
+         * @description Só o aluno, para a própria refeição. A ordem das verificações é esta, e a primeira que falha responde: chave geral real_photo_ai ligada (FEATURE_DISABLED); autorização meal_ai e depois health_diary em vigor (CONSENT_REQUIRED com o tipo que falta); refeição do aluno, não apagada, com foto de refeição ativa (NOT_FOUND ou VALIDATION_FAILED); nenhuma análise pending aberta (CONFLICT); orçamento de IA da equipe e limite de 20 análises por dia por aluno. Análises ready e failed anteriores da refeição viram discarded. A rota cria a análise em pending e enfileira o trabalho na mesma transação; responde 202. A tela acompanha pelo campo analysis da rota 84 (com mealId). Só a foto vai ao fornecedor de IA: nunca o texto da refeição, nome, e-mail ou data de nascimento. A estimativa nunca muda a refeição sozinha; só a confirmação (rota 87) grava valores.
+         */
+        post: operations["requestMealAnalysis"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/athletes/me/meals/{mealId}/analysis/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirmar os valores da estimativa na refeição
+         * @description Só o aluno, com meal_ai e health_diary em vigor (texto vigente): sem elas a estimativa não vale mais. Exige que a última análise da refeição esteja ready. Grava na refeição os valores enviados (que o aluno pode ter corrigido), a descrição quando vier, source ai e confirmed true, sobe a rev da refeição e marca a análise como confirmed, tudo numa transação. A resposta traz a refeição com a rev nova.
+         */
+        post: operations["confirmMealAnalysis"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/athletes/me/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enviar uma foto (refeição ou álbum)
+         * @description Só o aluno. Corpo multipart/form-data com file (até 10 MB e até 50 milhões de pixels; jpeg, png ou webp) e purpose. A foto de refeição exige health_diary em vigor. O servidor reprocessa a imagem (sem metadados nem local, orientação aplicada, lado maior até 1600 px, sempre jpeg), cifra o arquivo e só então a foto passa a existir. A foto de refeição não leva mealId: o aparelho envia a foto e depois liga a foto à refeição pela entidade meal da sincronização (campo photoId). Foto de refeição sem refeição por mais de 7 dias é apagada. purpose album, angle e takenOn só valem quando as rotas do álbum existirem; até lá album responde 422. Limite: 10 fotos por minuto por usuário.
+         */
+        post: operations["uploadPhoto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/photos/{photoId}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Link assinado de 300 segundos para abrir uma foto
+         * @description O link vale 300 segundos, só para quem o pediu, e cada abertura repete a checagem de acesso. A regra de acesso é a da finalidade da foto. Foto de refeição: o próprio aluno precisa de health_diary em vigor; o treinador vinculado, de health e health_diary em vigor. Cada link e cada abertura do treinador entram no histórico de acesso do aluno. Foto em apagamento não existe para esta rota. A web abre a url pelo próprio servidor (/bff), porque a política de conteúdo só aceita imagem do mesmo endereço.
+         */
+        get: operations["getPhotoLink"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/photos/{photoId}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bytes da foto, pelo link assinado (sem Authorization)
+         * @description Use só a url devolvida pela rota 89, sem o cabeçalho Authorization. A rota confere a assinatura antes de tudo: assinatura, u, exp ou photoId alterados, ausentes ou fora do formato respondem 404, como foto em apagamento e usuário inativo. Só com a assinatura válida a rota diz que o link venceu (410). Depois ela repete a checagem de acesso da rota 89: autorização revogada ou com texto antigo responde 403 na hora, mesmo dentro dos 300 segundos. A resposta é a imagem jpeg com Cache-Control private, no-store e X-Content-Type-Options nosniff.
+         */
+        get: operations["getPhotoContent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/photos/{photoId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Apagar uma foto do próprio aluno
+         * @description Só o aluno dono da foto. Apagar não exige autorização: apagar protege o aluno. A foto deixa de existir para todas as rotas na mesma resposta; a refeição que a usava fica sem foto (photoId nulo), e o arquivo é removido do armazenamento pela fila em seguida.
+         */
+        delete: operations["deletePhoto"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2587,7 +2931,7 @@ export interface components {
             effortRpe: number | null;
             sets: components["schemas"]["OfflinePackSet"][];
         };
-        /** @description Chaves além destas entram pelo registro de seções de cada módulo (por exemplo wods). As chaves acima são reservadas. */
+        /** @description Chaves além destas entram pelo registro de seções de cada módulo (por exemplo wods). As chaves acima são reservadas. x-sections diz a forma de cada seção conhecida. */
         OfflinePack: {
             /** @constant */
             schemaVersion: 1;
@@ -2725,6 +3069,532 @@ export interface components {
         PainAlertPage: {
             items: components["schemas"]["PainAlertItem"][];
             nextCursor: string | null;
+        };
+        CohortMember: {
+            /** Format: uuid */
+            athleteId: string;
+            name: string;
+        };
+        Cohort: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            memberCount: number;
+            members: components["schemas"]["CohortMember"][];
+            /** Format: date-time */
+            archivedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        CohortsPage: {
+            items: components["schemas"]["Cohort"][];
+            nextCursor: string | null;
+        };
+        CreateCohortRequest: {
+            name: string;
+            athleteIds: string[];
+        };
+        UpdateCohortRequest: {
+            name?: string;
+        };
+        SetCohortMembersRequest: {
+            athleteIds: string[];
+        };
+        WodRequest: {
+            title: string;
+            /** @enum {string} */
+            format: "amrap" | "emom" | "for_time" | "ladder_21_15_9" | "chipper" | "n_rounds" | "death_by" | "intervals" | "tabata" | "engine";
+            formatParams: {
+                minutes: number | null;
+                rounds: number | null;
+                step: number | null;
+                everyMin: number | null;
+                times: number | null;
+            };
+            timeCapSec: number | null;
+            /** @enum {string} */
+            modality: "solo" | "pair" | "trio";
+            /** @enum {string|null} */
+            pairSplit: "alternate" | "free" | null;
+            /** Format: uuid */
+            cohortId: string | null;
+            notes: string | null;
+            blocks: {
+                title: string | null;
+                description: string | null;
+                movements: {
+                    /** Format: uuid */
+                    exerciseId: string;
+                    reps: number | null;
+                    durationSec: number | null;
+                    distanceM: number | null;
+                    calories: number | null;
+                    rxText: string | null;
+                    /** Format: uuid */
+                    scaledExerciseId: string | null;
+                    scaledText: string | null;
+                }[];
+            }[];
+        };
+        PublishWodRequest: {
+            /** Format: uuid */
+            cohortId?: string | null;
+        };
+        Wod: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /** @enum {string} */
+            format: "amrap" | "emom" | "for_time" | "ladder_21_15_9" | "chipper" | "n_rounds" | "death_by" | "intervals" | "tabata" | "engine";
+            formatParams: {
+                minutes: number | null;
+                rounds: number | null;
+                step: number | null;
+                everyMin: number | null;
+                times: number | null;
+            };
+            timeCapSec: number | null;
+            /** @enum {string} */
+            modality: "solo" | "pair" | "trio";
+            /** @enum {string|null} */
+            pairSplit: "alternate" | "free" | null;
+            /** @enum {string} */
+            state: "draft" | "published" | "archived";
+            /** Format: uuid */
+            cohortId: string | null;
+            cohortName: string | null;
+            notes: string | null;
+            /** Format: date-time */
+            publishedAt: string | null;
+            /** Format: uuid */
+            authorId: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            footerSplit: string | null;
+            blocks: {
+                /** Format: uuid */
+                id: string;
+                position: number;
+                title: string | null;
+                description: string | null;
+                movements: {
+                    /** Format: uuid */
+                    id: string;
+                    position: number;
+                    /** Format: uuid */
+                    exerciseId: string;
+                    exerciseName: string;
+                    videoQuery: string;
+                    reps: number | null;
+                    durationSec: number | null;
+                    distanceM: number | null;
+                    calories: number | null;
+                    rxText: string | null;
+                    /** Format: uuid */
+                    scaledExerciseId: string | null;
+                    scaledExerciseName: string | null;
+                    scaledText: string | null;
+                }[];
+            }[];
+        };
+        WodListItem: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /** @enum {string} */
+            format: "amrap" | "emom" | "for_time" | "ladder_21_15_9" | "chipper" | "n_rounds" | "death_by" | "intervals" | "tabata" | "engine";
+            /** @enum {string} */
+            modality: "solo" | "pair" | "trio";
+            /** @enum {string} */
+            state: "draft" | "published" | "archived";
+            /** Format: uuid */
+            cohortId: string | null;
+            cohortName: string | null;
+            /** Format: date-time */
+            publishedAt: string | null;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        WodsPage: {
+            items: components["schemas"]["WodListItem"][];
+            nextCursor: string | null;
+        };
+        ConversionSuggestion: {
+            blockPosition: number;
+            movementPosition: number;
+            /** Format: uuid */
+            exerciseId: string;
+            missingEquipment: string;
+            athletesMissing: number;
+            conversion: string | null;
+        };
+        WodDetail: {
+            wod: components["schemas"]["Wod"];
+            conversions: components["schemas"]["ConversionSuggestion"][];
+        };
+        WodBoard: {
+            /** Format: uuid */
+            wodId: string;
+            groups: {
+                /** @enum {string} */
+                scale: "rx" | "scaled";
+                /** @enum {string} */
+                resultKind: "time" | "rounds_reps" | "load";
+                entries: {
+                    position: number;
+                    /** Format: uuid */
+                    athleteId: string;
+                    athleteName: string | null;
+                    isMe: boolean;
+                    timeMs: number | null;
+                    rounds: number | null;
+                    extraReps: number | null;
+                    loadKg: number | null;
+                    /** Format: date-time */
+                    performedAt: string;
+                }[];
+            }[];
+        };
+        RequestWodPdfResponse: {
+            /**
+             * Format: uuid
+             * @description O artefato do PDF. A tela acompanha pela rota 81 com meta=1.
+             */
+            artifactId: string;
+            /**
+             * @description pending: acabou de entrar na fila. rendering: já estava sendo gerado e o pedido devolve o mesmo artefato.
+             * @enum {string}
+             */
+            status: "pending" | "rendering";
+        };
+        WodPdfMeta: {
+            /**
+             * Format: uuid
+             * @description Último artefato do WOD. Nulo quando status é none.
+             */
+            artifactId: string | null;
+            /**
+             * @description none: o WOD ainda não tem PDF pedido. pending e rendering: em geração. ready: pronto para baixar. qa_failed: não passou na checagem de qualidade (só o treinador vê; o aluno recebe failed). failed: a geração falhou.
+             * @enum {string}
+             */
+            status: "none" | "pending" | "rendering" | "ready" | "qa_failed" | "failed";
+            /** @description Nome do arquivo. Preenchido só em ready. */
+            fileName: string | null;
+            pages: number | null;
+            bytes: number | null;
+            /**
+             * Format: date-time
+             * @description Hora do servidor em que o PDF ficou pronto.
+             */
+            generatedAt: string | null;
+            /**
+             * @description Só para o treinador, em qa_failed e failed. Para o aluno é sempre nulo.
+             * @enum {string|null}
+             */
+            failureCode: "PDF_QA_FAILED" | "PDF_RENDER_FAILED" | null;
+            /** @description Só para o treinador, em qa_failed. Em todos os outros casos, e sempre para o aluno, é lista vazia. */
+            problems: components["schemas"]["PdfProblem"][];
+        };
+        AthleteWodResult: {
+            /**
+             * Format: uuid
+             * @description Id do resultado, criado no aparelho (entidade wod_result).
+             */
+            id: string;
+            /** @enum {string} */
+            scale: "rx" | "scaled";
+            /** @enum {string} */
+            resultKind: "time" | "rounds_reps" | "load";
+            /** @description Só em time. */
+            timeMs: number | null;
+            /** @description Só em rounds_reps. */
+            rounds: number | null;
+            /** @description Só em rounds_reps. */
+            extraReps: number | null;
+            /** @description Só em load. */
+            loadKg: number | null;
+            /**
+             * Format: date-time
+             * @description Hora do aparelho (ajustada pelo servidor se estava mais de 24 horas no futuro).
+             */
+            performedAt: string;
+            /** @description Revisão que o servidor tem. A edição no aparelho envia rev maior. */
+            rev: number;
+        };
+        AthleteWodDto: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /** @enum {string} */
+            format: "amrap" | "emom" | "for_time" | "ladder_21_15_9" | "chipper" | "n_rounds" | "death_by" | "intervals" | "tabata" | "engine";
+            formatParams: {
+                minutes: number | null;
+                rounds: number | null;
+                step: number | null;
+                everyMin: number | null;
+                times: number | null;
+            };
+            timeCapSec: number | null;
+            /** @enum {string} */
+            modality: "solo" | "pair" | "trio";
+            /** @enum {string|null} */
+            pairSplit: "alternate" | "free" | null;
+            /** @enum {string} */
+            state: "draft" | "published" | "archived";
+            cohortName: string | null;
+            notes: string | null;
+            /** Format: date-time */
+            publishedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            footerSplit: string | null;
+            blocks: {
+                /** Format: uuid */
+                id: string;
+                position: number;
+                title: string | null;
+                description: string | null;
+                movements: {
+                    /** Format: uuid */
+                    id: string;
+                    position: number;
+                    /** Format: uuid */
+                    exerciseId: string;
+                    exerciseName: string;
+                    videoQuery: string;
+                    reps: number | null;
+                    durationSec: number | null;
+                    distanceM: number | null;
+                    calories: number | null;
+                    rxText: string | null;
+                    /** Format: uuid */
+                    scaledExerciseId: string | null;
+                    scaledExerciseName: string | null;
+                    scaledText: string | null;
+                }[];
+            }[];
+            /** @description Tipos de resultado que o formato aceita. Lista vazia: o formato não registra resultado. */
+            allowedResultKinds: ("time" | "rounds_reps" | "load")[];
+            /** @description O resultado ativo do aluno neste WOD, ou nulo. */
+            myResult: components["schemas"]["AthleteWodResult"] | null;
+            pdf: {
+                /**
+                 * @description Estado do PDF do WOD para o aluno. qa_failed do treinador aparece aqui como failed.
+                 * @enum {string}
+                 */
+                status: "none" | "pending" | "rendering" | "ready" | "failed";
+            };
+        };
+        AthleteWodsResponse: {
+            items: components["schemas"]["AthleteWodDto"][];
+        };
+        /** @description data da entidade wod_result. Dado de treino: não exige autorização. Combinação de campos que não bate com resultKind: VALIDATION. Outro resultado ativo do aluno no mesmo WOD, com id diferente: DUPLICATE_RESULT. */
+        SyncWodResultData: {
+            /**
+             * Format: uuid
+             * @description WOD published e visível ao aluno. Rascunho, de outra turma, de outra equipe ou inexistente: PERMISSION.
+             */
+            wodId: string;
+            /** @enum {string} */
+            scale: "rx" | "scaled";
+            /**
+             * @description Fora de allowedResultKinds do WOD: VALIDATION.
+             * @enum {string}
+             */
+            resultKind: "time" | "rounds_reps" | "load";
+            /** @description Preenchido só em time. */
+            timeMs: number | null;
+            /** @description Preenchido só em rounds_reps. */
+            rounds: number | null;
+            /** @description Preenchido só em rounds_reps. */
+            extraReps: number | null;
+            /** @description Preenchido só em load. */
+            loadKg: number | null;
+            /**
+             * Format: date-time
+             * @description Hora do aparelho. Mais de 24 horas à frente do servidor vira a hora do servidor (clamped).
+             */
+            performedAt: string;
+        };
+        MealAnalysisFood: {
+            name: string;
+            portion: string;
+            kcal: number;
+        };
+        MealAnalysisDto: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description pending: na fila. ready: estimativa pronta para o aluno conferir. failed: a IA falhou (failureCode diz o motivo). confirmed: o aluno confirmou os valores. discarded: substituída por outra análise ou descartada pela revogação de meal_ai.
+             * @enum {string}
+             */
+            status: "pending" | "ready" | "failed" | "confirmed" | "discarded";
+            /** @description Só em ready e confirmed. */
+            foods: components["schemas"]["MealAnalysisFood"][] | null;
+            kcalEst: number | null;
+            proteinEst: number | null;
+            carbsEst: number | null;
+            fatEst: number | null;
+            /** @description Margem de erro da estimativa, em porcentagem. */
+            marginPct: number | null;
+            /**
+             * @description A tela mostra o aviso de que é estimativa e deve ser conferida antes de salvar.
+             * @enum {string|null}
+             */
+            disclaimerCode: "ESTIMATE_CHECK_BEFORE_SAVE" | null;
+            /** @description Só em failed e discarded: código da falha da IA, FEATURE_DISABLED ou CONSENT_REVOKED. */
+            failureCode: string | null;
+        };
+        MealDto: {
+            /**
+             * Format: uuid
+             * @description Id da refeição, criado no aparelho (entidade meal).
+             */
+            id: string;
+            /**
+             * Format: date-time
+             * @description Hora da refeição, do aparelho.
+             */
+            eatenAt: string;
+            /** @enum {string} */
+            kind: "breakfast" | "lunch" | "dinner" | "snack" | "other";
+            description: string;
+            kcal: number | null;
+            proteinG: number | null;
+            carbsG: number | null;
+            fatG: number | null;
+            /** @description Só refeição confirmada entra no resumo do dia. */
+            confirmed: boolean;
+            /**
+             * @description manual: valores digitados. ai: valores confirmados a partir da estimativa (rota 87).
+             * @enum {string}
+             */
+            source: "manual" | "ai";
+            /**
+             * Format: uuid
+             * @description Foto de refeição ativa. Abra pela rota 89.
+             */
+            photoId: string | null;
+            rev: number;
+            /** @description Última análise da refeição. Só para o próprio aluno; para o treinador é sempre nulo. */
+            analysis: components["schemas"]["MealAnalysisDto"] | null;
+        };
+        MealsPage: {
+            items: components["schemas"]["MealDto"][];
+            nextCursor: string | null;
+        };
+        MealSummaryDto: {
+            /** Format: date */
+            date: string;
+            /** @description Fuso da equipe (nome IANA) usado para decidir o dia. */
+            timezone: string;
+            totals: {
+                kcal: number;
+                proteinG: number;
+                carbsG: number;
+                fatG: number;
+            };
+            confirmedCount: number;
+            /** @description Refeições confirmadas com kcal, proteinG, carbsG e fatG todos nulos. */
+            withoutValueCount: number;
+            items: components["schemas"]["MealDto"][];
+        };
+        /** @description data da entidade meal. Gravar exige health_diary em vigor (texto vigente); sem ela: CONSENT_REQUIRED e nada é gravado. Apagar (deleted true) não exige autorização: a refeição vira lápide sem conteúdo e a foto dela é apagada. */
+        SyncMealData: {
+            /**
+             * Format: date-time
+             * @description Hora do aparelho. Mais de 24 horas à frente do servidor vira a hora do servidor (clamped).
+             */
+            eatenAt: string;
+            /** @enum {string} */
+            kind: "breakfast" | "lunch" | "dinner" | "snack" | "other";
+            description: string;
+            kcal: number | null;
+            /** @description O servidor arredonda a 1 casa. */
+            proteinG: number | null;
+            /** @description O servidor arredonda a 1 casa. */
+            carbsG: number | null;
+            /** @description O servidor arredonda a 1 casa. */
+            fatG: number | null;
+            /**
+             * Format: uuid
+             * @description Foto enviada antes pela rota 88. Foto que não é de refeição, não é do aluno, não está ativa ou já foi apagada: a refeição é gravada sem foto e o item volta applied com photoDropped true.
+             */
+            photoId: string | null;
+        };
+        PhotoDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            purpose: "meal" | "album";
+            /**
+             * @description Só em album.
+             * @enum {string|null}
+             */
+            angle: "front" | "side" | "back" | null;
+            /**
+             * Format: date
+             * @description Só em album.
+             */
+            takenOn: string | null;
+            width: number;
+            height: number;
+            /** @description Tamanho do jpeg reprocessado. */
+            bytes: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        UploadPhotoRequest: {
+            /**
+             * Format: binary
+             * @description A imagem: jpeg, png ou webp, até 10 MB e até 50 milhões de pixels.
+             */
+            file: string;
+            /** @enum {string} */
+            purpose: "meal" | "album";
+            /**
+             * @description Só em album, e obrigatório nele.
+             * @enum {string}
+             */
+            angle?: "front" | "side" | "back";
+            /**
+             * Format: date
+             * @description Só em album, e obrigatório nele.
+             */
+            takenOn?: string;
+        };
+        PhotoLinkResponse: {
+            /** @description Caminho relativo da rota 90, já assinado. O aplicativo junta o endereço da API; a web usa /bff na frente. */
+            url: string;
+            /**
+             * Format: date-time
+             * @description Fim da validade do link: 300 segundos depois do pedido.
+             */
+            expiresAt: string;
+        };
+        RequestMealAnalysisResponse: {
+            /**
+             * Format: uuid
+             * @description Pedido de IA (orçamento e custo).
+             */
+            aiRequestId: string;
+            /**
+             * Format: uuid
+             * @description A análise criada em pending. Acompanhe pelo campo analysis da rota 84.
+             */
+            analysisId: string;
+        };
+        ConfirmMealAnalysisRequest: {
+            kcal: number;
+            proteinG: number;
+            carbsG: number;
+            fatG: number;
+            /** @description Troca a descrição da refeição. Ausente: a descrição fica como está. */
+            description?: string;
         };
     };
     responses: never;
@@ -8053,6 +8923,2009 @@ export interface operations {
                 };
             };
             /** @description NOT_FOUND (alerta inexistente, de outra equipe ou de aluno sem vínculo ativo com o treinador; corpo igual em todos os casos) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    /** @description Segundos até poder tentar de novo. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listCohorts: {
+        parameters: {
+            query?: {
+                /** @description Padrão false: só turmas ativas. */
+                archived?: "true" | "false";
+                /** @description Valor de nextCursor da página anterior. */
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CohortsPage"];
+                };
+            };
+            /** @description VALIDATION_FAILED (corpo ou parâmetro inválido) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FORBIDDEN (o papel do usuário não pode usar esta rota) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    /** @description Segundos até poder tentar de novo. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    createCohort: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCohortRequest"];
+            };
+        };
+        responses: {
+            /** @description turma criada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cohort"];
+                };
+            };
+            /** @description VALIDATION_FAILED (corpo ou parâmetro inválido) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FORBIDDEN (o papel do usuário não pode usar esta rota) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description NOT_FOUND (athleteIds com aluno inexistente, inativo, de outra equipe ou não vinculado ao treinador; nada é gravado) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description CONFLICT (já existe turma ativa com este nome) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    /** @description Segundos até poder tentar de novo. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    archiveCohort: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cohortId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description sem corpo */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description VALIDATION_FAILED (corpo ou parâmetro inválido) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FORBIDDEN (o papel do usuário não pode usar esta rota) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description NOT_FOUND (turma ativa inexistente ou de outra equipe) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    /** @description Segundos até poder tentar de novo. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    updateCohort: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cohortId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCohortRequest"];
+            };
+        };
+        responses: {
+            /** @description turma atualizada */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cohort"];
+                };
+            };
+            /** @description VALIDATION_FAILED (corpo ou parâmetro inválido) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FORBIDDEN (o papel do usuário não pode usar esta rota) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description NOT_FOUND (turma ativa inexistente ou de outra equipe) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description CONFLICT (já existe turma ativa com este nome) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    /** @description Segundos até poder tentar de novo. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    setCohortMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cohortId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetCohortMembersRequest"];
+            };
+        };
+        responses: {
+            /** @description turma atualizada */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cohort"];
+                };
+            };
+            /** @description VALIDATION_FAILED (corpo ou parâmetro inválido) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FORBIDDEN (o papel do usuário não pode usar esta rota) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description NOT_FOUND (turma ativa, ou aluno que não é ativo e vinculado ao treinador nem já membro inexistente ou de outra equipe) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    /** @description Segundos até poder tentar de novo. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listWods: {
+        parameters: {
+            query?: {
+                state?: "draft" | "published" | "archived";
+                /** @description Valor de nextCursor da página anterior. */
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WodsPage"];
+                };
+            };
+            /** @description VALIDATION_FAILED (corpo ou parâmetro inválido) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FORBIDDEN (o papel do usuário não pode usar esta rota) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    /** @description Segundos até poder tentar de novo. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    createWod: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WodRequest"];
+            };
+        };
+        responses: {
+            /** @description rascunho criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Wod"];
+                };
+            };
+            /** @description VALIDATION_FAILED (corpo ou parâmetro inválido) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FORBIDDEN (o papel do usuário não pode usar esta rota) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description NOT_FOUND (turma inexistente ou de outra equipe) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description WOD_RULE_VIOLATION (o WOD não segue as regras do formato; details lista uma violação por item e nada é gravado) ou VALIDATION_FAILED (campo com formato errado) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    /** @description Segundos até poder tentar de novo. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getWod: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                wodId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WodDetail"];
+                };
+            };
+            /** @description VALIDATION_FAILED (corpo ou parâmetro inválido) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FORBIDDEN (o papel do usuário não pode usar esta rota) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description NOT_FOUND (WOD inexistente ou de outra equipe) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    /** @description Segundos até poder tentar de novo. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    updateWod: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                wodId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WodRequest"];
+            };
+        };
+        responses: {
+            /** @description rascunho atualizado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Wod"];
+                };
+            };
+            /** @description VALIDATION_FAILED (corpo ou parâmetro inválido) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FORBIDDEN (o papel do usuário não pode usar esta rota) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description NOT_FOUND (WOD ou turma inexistente ou de outra equipe) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description WOD_NOT_EDITABLE (o WOD já foi publicado ou arquivado; duplique para editar) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description WOD_RULE_VIOLATION (o WOD não segue as regras do formato; details lista uma violação por item e nada é gravado) ou VALIDATION_FAILED (campo com formato errado) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    /** @description Segundos até poder tentar de novo. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    publishWod: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID novo por ação. Repetir a chave com o mesmo corpo devolve a resposta guardada por 24 horas. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                wodId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishWodRequest"];
+            };
+        };
+        responses: {
+            /** @description WOD publicado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Wod"];
+                };
+            };
+            /** @description VALIDATION_FAILED (corpo ou parâmetro inválido) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FORBIDDEN (o papel do usuário não pode usar esta rota) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description NOT_FOUND (WOD inexistente ou de outra equipe, ou cohortId de turma inexistente ou arquivada) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description WOD_NOT_EDITABLE (o WOD não é rascunho) ou IDEMPOTENCY_IN_PROGRESS (a mesma chave ainda está em execução) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description WOD_RULE_VIOLATION (o WOD não segue as regras do formato; nada é publicado) ou VALIDATION_FAILED (cabeçalho Idempotency-Key ausente ou fora do formato uuid) ou IDEMPOTENCY_KEY_REUSED (a chave já foi usada com outro corpo) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    /** @description Segundos até poder tentar de novo. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    duplicateWod: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                wodId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description novo rascunho */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Wod"];
+                };
+            };
+            /** @description VALIDATION_FAILED (corpo ou parâmetro inválido) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FORBIDDEN (o papel do usuário não pode usar esta rota) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description NOT_FOUND (WOD inexistente ou de outra equipe) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    /** @description Segundos até poder tentar de novo. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getWodBoard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                wodId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WodBoard"];
+                };
+            };
+            /** @description VALIDATION_FAILED (corpo ou parâmetro inválido) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FORBIDDEN (o papel do usuário não pode usar esta rota) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description NOT_FOUND (WOD publicado e visível ao usuário inexistente ou de outra equipe) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    /** @description Segundos até poder tentar de novo. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getWodPdf: {
+        parameters: {
+            query?: {
+                /** @description Passe 1 para receber o estado em JSON em vez do arquivo. Outro valor devolve 400. */
+                meta?: "1";
+            };
+            header?: never;
+            path: {
+                wodId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description sem meta, o arquivo PDF; com meta=1, o estado em JSON */
+            200: {
+                headers: {
+                    /** @description Só no arquivo. attachment; filename="<nome do artefato>". */
+                    "Content-Disposition"?: string;
+                    /** @description Só no arquivo. private, no-store. */
+                    "Cache-Control"?: string;
+                    /** @description Só no arquivo. SHA-256 dos bytes em hexadecimal, entre aspas. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "application/json": components["schemas"]["WodPdfMeta"];
+                };
+            };
+            /** @description VALIDATION_FAILED (wodId que não é uuid, ou meta com valor diferente de 1) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FORBIDDEN (o papel do usuário não pode usar esta rota) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description NOT_FOUND (WOD inexistente, de outra equipe, não publicado ou, para o aluno, de uma turma que não é dele; corpo igual em todos os casos) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description PDF_NOT_READY (sem arquivo para entregar agora; tente de novo depois de consultar meta=1) ou PDF_QA_FAILED (o PDF não passou na checagem de qualidade; só o treinador recebe este código) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    /** @description Segundos até poder tentar de novo. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    requestWodPdf: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID novo por ação. Repetir a chave com o mesmo corpo devolve a resposta guardada por 24 horas. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                wodId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["EmptyBody"];
+            };
+        };
+        responses: {
+            /** @description pedido aceito; o trabalho de geração está na fila ou já estava */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestWodPdfResponse"];
+                };
+            };
+            /** @description VALIDATION_FAILED (wodId que não é uuid ou corpo com campo) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FORBIDDEN (o papel do usuário não pode usar esta rota) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description NOT_FOUND (WOD inexistente ou de outra equipe) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description CONFLICT (o WOD não está publicado) ou IDEMPOTENCY_IN_PROGRESS (a mesma chave ainda está em execução) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description VALIDATION_FAILED (cabeçalho Idempotency-Key ausente ou fora do formato uuid) ou IDEMPOTENCY_KEY_REUSED (a chave já foi usada com outro corpo) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    /** @description Segundos até poder tentar de novo. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listAthleteWods: {
+        parameters: {
+            query?: {
+                /** @description Janela em dias, contada para trás a partir de hoje no fuso da equipe. Padrão 14. */
+                sinceDays?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AthleteWodsResponse"];
+                };
+            };
+            /** @description VALIDATION_FAILED (sinceDays fora de 1 a 60) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FORBIDDEN (o papel do usuário não pode usar esta rota) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    /** @description Segundos até poder tentar de novo. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listAthleteMeals: {
+        parameters: {
+            query?: {
+                /** @description Primeiro dia (AAAA-MM-DD), no fuso da equipe. */
+                from?: string;
+                /** @description Último dia (AAAA-MM-DD), no fuso da equipe, inclusive. */
+                to?: string;
+                /** @description Devolve só esta refeição. */
+                mealId?: string;
+                /** @description Valor de nextCursor da página anterior. */
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description UUID do aluno, ou "me" para o próprio aluno. Outro texto devolve 404. */
+                athleteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MealsPage"];
+                };
+            };
+            /** @description VALIDATION_FAILED (from, to, mealId ou cursor mal escritos, ou limit fora de 1 a 100) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description CONSENT_REQUIRED (o próprio aluno lê com health_diary em vigor; o treinador vinculado, com health e health_diary em vigor; vale só a autorização concedida na versão vigente do texto; details traz kinds com as que faltam) ou FORBIDDEN (papel ou vínculo não permitem) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description NOT_FOUND (aluno inexistente, de outra equipe ou id mal escrito) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description VALIDATION_FAILED (from depois de to) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    /** @description Segundos até poder tentar de novo. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getAthleteMealSummary: {
+        parameters: {
+            query: {
+                /** @description Dia (AAAA-MM-DD) no fuso da equipe. */
+                date: string;
+            };
+            header?: never;
+            path: {
+                /** @description UUID do aluno, ou "me" para o próprio aluno. Outro texto devolve 404. */
+                athleteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MealSummaryDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED (date ausente ou mal escrita) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description CONSENT_REQUIRED (o próprio aluno lê com health_diary em vigor; o treinador vinculado, com health e health_diary em vigor; vale só a autorização concedida na versão vigente do texto; details traz kinds com as que faltam) ou FORBIDDEN (papel ou vínculo não permitem) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description NOT_FOUND (aluno inexistente, de outra equipe ou id mal escrito) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    /** @description Segundos até poder tentar de novo. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    requestMealAnalysis: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID novo por ação. Repetir a chave com o mesmo corpo devolve a resposta guardada por 24 horas. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                mealId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["EmptyBody"];
+            };
+        };
+        responses: {
+            /** @description análise criada em pending e enfileirada */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestMealAnalysisResponse"];
+                };
+            };
+            /** @description VALIDATION_FAILED (mealId que não é uuid ou corpo com campo) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description AI_BUDGET_EXCEEDED (limite mensal de IA da equipe atingido; nada é criado) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FEATURE_DISABLED (a chave geral real_photo_ai está desligada) ou CONSENT_REQUIRED (falta meal_ai ou health_diary em vigor na versão vigente do texto; details traz kinds com as que faltam) ou FORBIDDEN (só o aluno pede) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description NOT_FOUND (refeição inexistente, apagada, de outro aluno ou de outra equipe) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description CONFLICT (já existe uma análise em andamento para esta refeição) ou IDEMPOTENCY_IN_PROGRESS (a mesma chave ainda está em execução) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description VALIDATION_FAILED (refeição sem foto, foto que não é de refeição, ou cabeçalho Idempotency-Key ausente ou fora do formato uuid) ou IDEMPOTENCY_KEY_REUSED (a chave já foi usada com outro corpo) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description AI_USER_LIMIT (mais de 20 análises hoje; Retry-After diz quando tentar de novo) ou RATE_LIMITED */
+            429: {
+                headers: {
+                    /** @description Segundos até poder tentar de novo. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    confirmMealAnalysis: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mealId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmMealAnalysisRequest"];
+            };
+        };
+        responses: {
+            /** @description refeição atualizada */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MealDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED (mealId que não é uuid, valor fora do limite, campo a mais ou descrição vazia) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description CONSENT_REQUIRED (o aluno precisa de meal_ai e health_diary em vigor; vale só a autorização concedida na versão vigente do texto; details traz kinds com as que faltam) ou FORBIDDEN (papel ou vínculo não permitem) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description NOT_FOUND (refeição inexistente, apagada, de outro aluno ou de outra equipe) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description CONFLICT (a refeição não tem análise ready) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    /** @description Segundos até poder tentar de novo. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    uploadPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["UploadPhotoRequest"];
+            };
+        };
+        responses: {
+            /** @description foto guardada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhotoDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED (corpo fora do formato: sem file, purpose ausente ou fora da lista) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description CONSENT_REQUIRED (a foto de refeição exige health_diary em vigor; vale só a autorização concedida na versão vigente do texto; details traz kinds com as que faltam) ou FORBIDDEN (papel ou vínculo não permitem) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FILE_TOO_LARGE (arquivo acima de 10 MB ou imagem acima de 50 milhões de pixels) */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FILE_TYPE_INVALID (o arquivo não é imagem jpeg, png ou webp, ou está corrompido) */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description VALIDATION_FAILED (finalidade sem regra registrada, ou angle e takenOn ausentes ou inválidos na foto de álbum) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED (mais de 10 fotos por minuto pelo mesmo usuário) */
+            429: {
+                headers: {
+                    /** @description Segundos até poder tentar de novo. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description STORAGE_UNAVAILABLE (o armazenamento falhou; nada foi guardado; tente de novo) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getPhotoLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                photoId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhotoLinkResponse"];
+                };
+            };
+            /** @description VALIDATION_FAILED (photoId que não é uuid) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description CONSENT_REQUIRED (a regra é a da finalidade da foto; vale só a autorização concedida na versão vigente do texto; details traz kinds com as que faltam) ou FORBIDDEN (papel ou vínculo não permitem) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description NOT_FOUND (foto inexistente, em apagamento, de outra equipe ou de aluno sem vínculo ativo com o treinador; corpo igual em todos os casos) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    /** @description Segundos até poder tentar de novo. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getPhotoContent: {
+        parameters: {
+            query: {
+                /** @description Fim da validade, em segundos desde 1970 (UTC). */
+                exp: string;
+                /** @description Equipe e usuário que pediram o link: "<tenantId>.<userId>". */
+                u: string;
+                /** @description Assinatura do link (HMAC-SHA256 em hexadecimal). */
+                sig: string;
+            };
+            header?: never;
+            path: {
+                photoId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description a imagem */
+            200: {
+                headers: {
+                    /** @description private, no-store. */
+                    "Cache-Control"?: string;
+                    /** @description nosniff. */
+                    "X-Content-Type-Options"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            /** @description CONSENT_REQUIRED (a autorização deixou de valer depois que o link foi emitido; details traz kinds com as que faltam) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description NOT_FOUND (assinatura inválida, link alterado, foto inexistente ou em apagamento, usuário inativo ou de outra equipe; corpo igual em todos os casos) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description LINK_EXPIRED (o link venceu; peça outro pela rota 89) */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    /** @description Segundos até poder tentar de novo. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description INTERNAL */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    deletePhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                photoId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description sem corpo */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description VALIDATION_FAILED (photoId que não é uuid) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FORBIDDEN (o papel do usuário não pode usar esta rota) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description NOT_FOUND (foto inexistente, já apagada, de outro aluno ou de outra equipe) */
             404: {
                 headers: {
                     [name: string]: unknown;
