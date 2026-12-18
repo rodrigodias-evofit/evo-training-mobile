@@ -122,7 +122,7 @@ test('critério 7: as seis revogadas sem apagar; telas de saúde sem dado, fila 
   await pack;
 
   // 1. Treino: sessão e uma série.
-  await button(page, 'Começar treino').click();
+  await button(page, 'Iniciar treino').click();
   const firstSet = shown(page, page.locator('[aria-label="Série 1: Agachamento"]'));
   await firstSet.getByLabel('Repetições').fill('5');
   await firstSet.getByLabel('Carga (kg)').fill('40');

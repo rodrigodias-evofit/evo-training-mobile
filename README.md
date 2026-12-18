@@ -2,6 +2,8 @@
 
 Este repositório tem o aplicativo do aluno, feito com Expo 58. O treinador usa a web. O aplicativo fala só com a API.
 
+O [guia visual do Ginga, modelo 7](docs/ginga/README.md) mostra os componentes e o progresso do treino.
+
 ## Como começar
 
 Você precisa do Node 24.24.0 e do Yarn 4.19.0 (pelo Corepack).

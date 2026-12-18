@@ -40,7 +40,7 @@ async function signInAndGetPack(page: Page) {
   await page.getByLabel('Senha', { exact: true }).fill(PASSWORD);
   await button(page, 'Entrar').click();
   await pack;
-  await expect(button(page, 'Começar treino')).toBeVisible();
+  await expect(button(page, 'Iniciar treino')).toBeVisible();
 }
 
 /** Tempo, medido na página, entre o toque e a primeira tela em que `done()` é verdadeiro. */
@@ -69,9 +69,9 @@ async function trainOffline(page: Page, context: BrowserContext) {
   await context.setOffline(true);
 
   const openToday = await timed(page, page.getByRole('tab', { name: 'Hoje' }),
-    `() => [...document.querySelectorAll('[role=button]')].some((element) => !element.closest('[inert]') && element.textContent === 'Começar treino')`);
+    `() => [...document.querySelectorAll('[role=button]')].some((element) => !element.closest('[inert]') && element.textContent === 'Iniciar treino')`);
   expect(openToday, 'abrir "Hoje" sem internet').toBeLessThanOrEqual(1000);
-  const openDay = await timed(page, button(page, 'Começar treino'),
+  const openDay = await timed(page, button(page, 'Iniciar treino'),
     `() => [...document.querySelectorAll('[aria-label="Série 1: Agachamento"]')].some((element) => !element.closest('[inert]'))`);
   expect(openDay, 'abrir o treino do dia sem internet').toBeLessThanOrEqual(1000);
   await expect(text(page, 'Você está sem internet. O treino e os registros continuam. O vídeo precisa de internet.')).toBeVisible();
@@ -116,7 +116,7 @@ test('critério 15: o primeiro lote é aplicado e responde 500; o reenvio não d
 test('critério 16: sem a autorização de saúde, "Senti dor" mostra só o texto de segurança e o servidor não recebe alerta', async ({ page, request }) => {
   await control(request, { health: 'none' });
   await signInAndGetPack(page);
-  await button(page, 'Começar treino').click();
+  await button(page, 'Iniciar treino').click();
   await shown(page, page.getByRole('button', { name: 'Senti dor em Agachamento' })).click();
   await expect(shown(page, page.getByRole('alert')).filter({ hasText: SAFETY })).toBeVisible();
   await expect(shown(page, page.getByLabel('O que você sentiu (opcional)'))).toHaveCount(0);
@@ -129,7 +129,7 @@ test('critério 16: sem a autorização de saúde, "Senti dor" mostra só o text
 
 test('critério 16: com a autorização concedida, o servidor recebe um alerta de dor', async ({ page, request }) => {
   await signInAndGetPack(page);
-  await button(page, 'Começar treino').click();
+  await button(page, 'Iniciar treino').click();
   await shown(page, page.getByRole('button', { name: 'Senti dor em Agachamento' })).click();
   await expect(shown(page, page.getByRole('alert')).filter({ hasText: SAFETY })).toBeVisible();
   await shown(page, page.getByLabel('O que você sentiu (opcional)')).fill('Incômodo no joelho.');

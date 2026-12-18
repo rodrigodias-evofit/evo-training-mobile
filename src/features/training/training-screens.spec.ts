@@ -19,7 +19,7 @@ import { TodayTraining } from './components/DayView';
 import { withOfflinePack } from './offline-week';
 import { createRecorder } from './recorder';
 import type { WeekSource } from './week-view/api';
-import { currentWeek, NO_WEEK, week } from './week-view/testing';
+import { block, currentWeek, day, item, NO_WEEK, week } from './week-view/testing';
 import { WeekProvider } from './week-view/week-provider';
 
 vi.mock('expo-file-system', () => ({ File: class {}, Paths: {} }));
@@ -102,12 +102,29 @@ describe('fim do treino e dor', () => {
       await store.transaction(() => store.putRow(entity, rowId, rev, data));
       return rev;
     };
-    const recorder = createRecorder({ engine: { record }, store, now: Date.now, newId: () => uuid(4000 + Math.floor(Math.random() * 1000)), deviceId: uuid(999) });
+    let nextId = 4000;
+    const recorder = createRecorder({ engine: { record }, store, now: Date.now, newId: () => uuid(nextId++), deviceId: uuid(999) });
     const id = await recorder.startSession(3, uuid(800));
     for (let i = 1; i <= sets; i++) await recorder.saveSet({ sessionId: id, weekItemId: uuid(700), exerciseId: uuid(600), setNo: i, loadKg: 50, reps: 5, rpe: 8, done: true });
     return id;
   }
   const finishedAt = async (id: string) => ((await store.getRows<{ finishedAt: string | null }>('session')).find((row) => row.id === id)?.data.finishedAt ?? null);
+
+  it('Hoje mostra as séries salvas e o tempo previsto na ficha sem criar outra sessão', async () => {
+    await openSessionWith(2);
+    expect(await store.getRows('set')).toHaveLength(2);
+    const items = [item({ id: uuid(700), sets: 2 }), item({ id: uuid(701), sets: 1 })];
+    const current = week({ days: [day(3, { blocks: [block({ items })] })] });
+    pack = { ...pack, profile: { ...pack.profile, minutesPerSession: 40 } };
+    server.use(http.get(API + PATH, () => HttpResponse.json(currentWeek({ current }))));
+    render(today());
+    expect(await screen.findByText('1 de 2 exercícios')).toBeTruthy();
+    expect(await screen.findByText('~40 min')).toBeTruthy();
+    expect(await screen.findByText(t.resume)).toBeTruthy();
+    expect(screen.getByText('50%')).toBeTruthy();
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('50');
+    expect(await store.getRows('session')).toHaveLength(1);
+  });
 
   it('critério 12c: sem série, "Finalizar" pergunta; só "Finalizar assim mesmo" finaliza', async () => {
     const id = await openSessionWith(0);

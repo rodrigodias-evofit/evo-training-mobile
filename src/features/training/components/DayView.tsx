@@ -8,7 +8,7 @@ import type { PdfApi } from '@/core/api/pdf-api';
 import { formatDay, formatKg, formatNumber } from '@/core/i18n/format';
 import { messages } from '@/core/i18n/messages.pt-BR';
 import type { RecentSession, SetData } from '@/core/sync/types';
-import { theme } from '@/core/theme';
+import { type } from '@/core/theme';
 import { videoSearchUrl } from '@/core/video-search';
 import { fileSaver } from '../file-saver';
 import { useTraining } from '../hooks';
@@ -20,7 +20,9 @@ import { isDeviceDay } from '../offline-week';
 import { OutdatedNotice } from '../week-view/notices';
 import { TodayScreen } from '../week-view/screens';
 import { daysOf, hasWorkout, partsOf } from '../week-view/plan';
-import { amountText, loadTexts } from '../week-view/prescription';
+import { DayCard, GlassCard, SectionLabel } from '@/components/ginga';
+import { Exercise } from './exercise';
+import { completedItems } from './progress';
 import { useWeek } from '../week-view/week-provider';
 import { PendingBadge } from './PendingBadge';
 import { SetRow } from './SetRow';
@@ -95,7 +97,7 @@ interface TodayProps {
 }
 
 /**
- * Aba "Hoje": a tela da HIST-ET-015, com o contador de pendências, "Começar treino", o PDF e, sem semana, o último treino (L-52).
+ * Aba "Hoje": a tela da HIST-ET-015, com o contador de pendências, "Iniciar treino", o PDF e, sem semana, o último treino (L-52).
  * A semana vem da API; sem internet, do pacote guardado (L-106).
  */
 export function TodayTraining({ onConsent, onOpenPending, onStart, pdf }: TodayProps) {
@@ -116,9 +118,15 @@ function StartButton({ versionId, dayIndex, onStart }: { versionId: string; dayI
   const training = useTraining();
   const [open, setOpen] = useState(false);
   const store = training?.sync.store;
+  const summary = training?.sync.summary;
   useEffect(() => {
-    if (store) void openSession(store, versionId, dayIndex).then((found) => setOpen(found !== null), () => setOpen(false));
-  }, [store, versionId, dayIndex]);
+    if (!store) return;
+    let alive = true;
+    void openSession(store, versionId, dayIndex).then((found) => {
+      if (alive) setOpen(found !== null);
+    }, () => { if (alive) setOpen(false); });
+    return () => { alive = false; };
+  }, [store, versionId, dayIndex, summary]);
   return <Button label={open ? t.resume : t.start} onPress={() => onStart(dayIndex)} />;
 }
 
@@ -148,7 +156,7 @@ function DaySession({ versionId, day, onFinish, onPain }: {
 }) {
   const training = useTraining();
   const [sessionId, setSessionId] = useState<string | null>(null);
-  const [saved, setSaved] = useState<Map<string, SetData>>(new Map());
+  const [saved, setSaved] = useState<Map<string, Omit<SetData, 'performedAt'>>>(new Map());
   const [failed, setFailed] = useState(false);
   const recorder = training?.recorder;
   const store = training?.sync.store;
@@ -170,23 +178,27 @@ function DaySession({ versionId, day, onFinish, onPain }: {
 
   const save = useCallback(async (item: AthleteItem, setNo: number, values: { loadKg: number | null; reps: number | null; rpe: number | null; done: boolean }) => {
     if (!recorder || !sessionId) return;
-    await recorder.saveSet({ sessionId, weekItemId: item.id, exerciseId: item.exerciseId, setNo, ...values });
+    const entry = { sessionId, weekItemId: item.id, exerciseId: item.exerciseId, setNo, ...values };
+    await recorder.saveSet(entry);
+    setSaved((prev) => new Map(prev).set(`${item.id}:${setNo}`, entry));
   }, [recorder, sessionId]);
 
   if (failed) return <Alert>{messages.state.error}</Alert>;
   if (!training || !sessionId) return <StateLoading />;
   const offline = !training.sync.online;
+  const completed = completedItems(day.blocks.flatMap((block) => block.items), [...saved.values()]);
 
   return (
     <View style={styles.day}>
+      <DayCard badge={messages.week.day(day.dayIndex)} title={day.title || messages.week.dayTitle} />
       {partsOf(day).map(({ part, blocks }) => (
         <View key={part} style={styles.part}>
           {blocks.map((block) => (
             <View key={block.id} style={styles.block}>
-              <Text role="heading" style={styles.blockTitle}>{block.title ?? messages.week.kinds[block.kind]}</Text>
+              <SectionLabel title={block.title ?? messages.week.kinds[block.kind]} detail={messages.week.exercises(block.items.length)} />
               {[...block.items].sort((a, b) => a.position - b.position).map((item) => (
                 <ItemTrainer
-                  key={item.id} item={item} offline={offline} saved={saved}
+                  key={item.id} item={item} offline={offline} saved={saved} done={completed.has(item.id)}
                   suggestionKg={lastLoadFor(training.sync.pack, item.exerciseId)?.loadKg ?? null}
                   onSave={(setNo, values) => save(item, setNo, values)}
                   onPain={() => onPain(sessionId, item.exerciseId)}
@@ -201,25 +213,21 @@ function DaySession({ versionId, day, onFinish, onPain }: {
   );
 }
 
-function ItemTrainer({ item, offline, saved, suggestionKg, onSave, onPain }: {
-  item: AthleteItem; offline: boolean; saved: Map<string, SetData>; suggestionKg: number | null;
+function ItemTrainer({ item, offline, saved, done, suggestionKg, onSave, onPain }: {
+  item: AthleteItem; offline: boolean; done: boolean; saved: Map<string, Omit<SetData, 'performedAt'>>; suggestionKg: number | null;
   onSave: (setNo: number, values: { loadKg: number | null; reps: number | null; rpe: number | null; done: boolean }) => Promise<void>;
   onPain: () => void;
 }) {
-  const { marks } = useWeek();
-  const amount = amountText(item);
   const sets = Array.from({ length: item.sets ?? 1 }, (_, i) => i + 1);
   return (
-    <View style={styles.item}>
-      <Text style={styles.strong}>{item.exerciseName}</Text>
-      {amount ? <Text style={styles.text}>{amount}</Text> : null}
-      {loadTexts(item, marks).map((text) => <Text key={text} style={styles.text}>{text}</Text>)}
-      {suggestionKg === null ? null : <Text style={styles.detail}>{t.lastLoad(formatKg(suggestionKg))}</Text>}
+    <GlassCard>
+      <Exercise item={item} done={done} video={item.videoQuery ? (
+        <Button variant="link" href={videoSearchUrl(item.videoQuery)} disabled={offline} label={offline ? t.videoOffline : messages.week.video.toLowerCase()}
+          accessibilityLabel={offline ? messages.week.videoOfflineLabel(item.exerciseName) : messages.week.videoLabel(item.exerciseName)}
+          onPress={() => void Linking.openURL(videoSearchUrl(item.videoQuery ?? '')).catch(() => undefined)} />
+      ) : null} />
+      {suggestionKg === null ? null : <Text style={type.detail}>{t.lastLoad(formatKg(suggestionKg))}</Text>}
       <View style={styles.actions}>
-        {item.videoQuery ? (
-          <Button variant="secondary" disabled={offline} label={offline ? t.videoOffline : t.video}
-            onPress={() => void Linking.openURL(videoSearchUrl(item.videoQuery ?? '')).catch(() => undefined)} />
-        ) : null}
         <Button variant="secondary" label={t.pain} accessibilityLabel={t.painLabel(item.exerciseName)} onPress={onPain} />
       </View>
       {sets.map((setNo) => (
@@ -228,21 +236,16 @@ function ItemTrainer({ item, offline, saved, suggestionKg, onSave, onPain }: {
           saved={saved.get(`${item.id}:${setNo}`) ?? null} onSave={(values) => onSave(setNo, values)}
         />
       ))}
-    </View>
+    </GlassCard>
   );
 }
 
 const styles = StyleSheet.create({
-  day: { gap: 16 },
-  part: { gap: 12 },
-  block: { gap: 8, paddingTop: 12, borderTopWidth: 1, borderColor: theme.border },
-  blockTitle: { fontSize: 16, fontWeight: '700', color: theme.text },
-  item: { gap: 6, paddingVertical: 8 },
+  day: { gap: 22 },
+  part: { gap: 18 },
+  block: { gap: 12 },
   list: { gap: 4 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  // Em coluna, o botão ocupa a largura da tela e o rótulo quebra a linha com a letra grande.
   stack: { gap: 8 },
-  strong: { fontSize: 16, fontWeight: '600', color: theme.text },
-  text: { fontSize: 16, lineHeight: 24, color: theme.text },
-  detail: { fontSize: 14, lineHeight: 20, color: theme.textMuted },
+  text: type.body,
 });

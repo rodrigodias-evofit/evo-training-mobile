@@ -26,9 +26,15 @@ export function MeasurementChart({ metric, points }: { metric: Metric; points: r
   return (
     <View role="img" accessibilityLabel={chartLabel(metric, points)} testID="measurement-chart" style={styles.box}>
       <Svg width="100%" height="100%" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <Path d={`M 24 136 L 296 136`} stroke={theme.border} strokeWidth={1} />
+        {[24, 52, 80, 108, 136].map((y) => (
+          <Path key={y} d={`M 24 ${y} L 296 ${y}`} stroke={theme.line} strokeWidth={1} strokeDasharray="4 4" />
+        ))}
         <Path d={path} stroke={theme.text} strokeWidth={2} fill="none" />
-        {dots.map((dot) => <Circle key={`${dot.label}-${dot.x}`} cx={dot.x} cy={dot.y} r={4} fill={theme.text} />)}
+        {dots.map((dot, index) => {
+          const last = index === dots.length - 1;
+          return <Circle key={`${dot.label}-${dot.x}`} cx={dot.x} cy={dot.y} r={last ? 6 : 4}
+            fill={last ? theme.yellow : theme.text} stroke={theme.text} strokeWidth={last ? 2 : 0} />;
+        })}
       </Svg>
     </View>
   );

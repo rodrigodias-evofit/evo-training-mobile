@@ -6,7 +6,6 @@ import { api } from '@/core/api';
 import { useSession } from '@/core/auth';
 import { messages } from '@/core/i18n/messages.pt-BR';
 import { useSync } from '@/core/sync/sync-provider';
-import { theme } from '@/core/theme';
 import { EvolutionScreen } from '@/features/body/measurements/evolution-screens';
 
 export default function EvolutionRoute() {
@@ -20,7 +19,7 @@ export default function EvolutionRoute() {
   useFocusEffect(useCallback(() => void refresh?.().then(() => engine?.flush()).catch(() => undefined), [refresh, engine]));
   const isAthlete = session.status === 'signedIn' && session.me.user.roles.athlete;
   return (
-    <View style={{ flex: 1, backgroundColor: theme.background }}>
+    <View style={{ flex: 1 }}>
       <EvolutionScreen
         client={api}
         isAthlete={isAthlete}
@@ -31,7 +30,7 @@ export default function EvolutionRoute() {
         onOpenPending={() => router.push('/hoje/pending')}
       />
       {/* HIST-ET-026: o álbum tem a própria autorização (c); o botão aparece em todos os estados da tela de medidas. */}
-      <View style={{ padding: 16 }}><Button variant="secondary" label={messages.album.open} onPress={() => router.push('/evolucao/album')} /></View>
+      <View style={{ padding: 16, width: '100%', alignSelf: 'center', maxWidth: 640 }}><Button variant="secondary" label={messages.album.open} onPress={() => router.push('/evolucao/album')} /></View>
     </View>
   );
 }

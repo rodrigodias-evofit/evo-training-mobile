@@ -1,23 +1,36 @@
+import { ChevronRight, Dumbbell } from 'lucide-react-native';
+import { GlassCard, SectionLabel } from './ginga';
 import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { messages } from '@/core/i18n/messages.pt-BR';
-import { theme, TOUCH_TARGET } from '@/core/theme';
+import { theme, TOUCH_TARGET, type } from '@/core/theme';
 
 /** Formulário sem cabeçalho, no meio da tela: login, convite e redefinição de senha. */
 export function FormPage({ title, children }: { title: string; children: ReactNode }) {
   return (
     <ScrollView contentContainerStyle={[styles.page, styles.centered]} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
-      <Text role="heading" style={styles.title}>{title}</Text>
-      {children}
+      <GlassCard style={styles.form}>
+        <View style={styles.brand}>
+          <View style={styles.mark}><Dumbbell size={22} aria-hidden color={theme.text} /></View>
+          <Text style={styles.brandName}>{messages.app.name}</Text>
+        </View>
+        <Text role="heading" style={styles.title}>{title}</Text>
+        {children}
+      </GlassCard>
     </ScrollView>
   );
 }
 
 /** Tela com conteúdo que rola. */
-export function Page({ title, children }: { title?: string; children: ReactNode }) {
+export function Page({ title, subtitle, children }: { title?: string; subtitle?: string; children: ReactNode }) {
   return (
     <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
-      {title ? <Text role="heading" style={styles.title}>{title}</Text> : null}
+      {title ? (
+        <View style={styles.heading}>
+          <Text role="heading" style={styles.title}>{title}</Text>
+          {subtitle ? <Text style={type.detail}>{subtitle}</Text> : null}
+        </View>
+      ) : null}
       {children}
     </ScrollView>
   );
@@ -34,7 +47,7 @@ export const StatePage = ({ children, footer }: { children: ReactNode; footer: R
 export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <View style={styles.section}>
-      <Text role="heading" style={styles.sectionTitle}>{title}</Text>
+      <SectionLabel title={title} />
       {children}
     </View>
   );
@@ -52,6 +65,7 @@ export const Alert = ({ children }: { children: string | null | undefined }) =>
 export const SlowNotice = ({ slow }: { slow: boolean }) => (slow ? <Notice>{messages.account.slow}</Notice> : null);
 
 interface LinkRowProps {
+  inline?: boolean;
   label: string;
   /** Texto ao lado do nome, como o estado de uma autorização. */
   badge?: string;
@@ -60,36 +74,43 @@ interface LinkRowProps {
 }
 
 /** Linha de menu que abre outra tela. */
-export function LinkRow({ label, badge, detail, onPress }: LinkRowProps) {
-  return (
-    <Pressable role="link" accessibilityLabel={[label, badge, detail].filter(Boolean).join('. ')} onPress={onPress} style={styles.row}>
+export function LinkRow({ label, badge, detail, onPress, inline }: LinkRowProps) {
+  const row = (
+    <Pressable role="link" accessibilityLabel={[label, badge, detail].filter(Boolean).join('. ')} onPress={onPress}
+      style={({ pressed }) => [styles.row, inline && styles.compact, pressed && styles.pressed]}>
       <View style={styles.rowText}>
-        <Text style={styles.rowLabel}>{label}</Text>
+        <Text style={inline ? styles.link : type.name}>{label}</Text>
         {badge ? <Text style={styles.badge}>{badge}</Text> : null}
-        {detail ? <Text style={styles.detail}>{detail}</Text> : null}
+        {detail ? <Text style={type.detail}>{detail}</Text> : null}
       </View>
-      <Text aria-hidden style={styles.arrow}>›</Text>
+      <ChevronRight aria-hidden size={20} color={inline ? theme.blue : theme.text} />
     </Pressable>
   );
+  return inline ? row : <GlassCard style={styles.tile}>{row}</GlassCard>;
 }
 
 const styles = StyleSheet.create({
-  page: { flexGrow: 1, width: '100%', maxWidth: 640, alignSelf: 'center', padding: 24, gap: 16, backgroundColor: theme.background },
+  page: { flexGrow: 1, width: '100%', maxWidth: 640, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 24, paddingBottom: 32, gap: 18 },
   centered: { maxWidth: 480, justifyContent: 'center' },
-  full: { flex: 1, backgroundColor: theme.background },
+  form: { padding: 18, gap: 16 },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingBottom: 16, borderBottomWidth: 1, borderColor: theme.line },
+  mark: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: theme.radius.sm, backgroundColor: theme.yellow },
+  brandName: { ...type.screen, fontSize: 18, flexShrink: 1 },
+  full: { flex: 1 },
   footer: { padding: 24, gap: 12 },
-  section: { gap: 8 },
-  title: { fontSize: 24, fontWeight: '700', color: theme.text },
-  sectionTitle: { fontSize: 18, fontWeight: '600', color: theme.text },
-  text: { fontSize: 16, lineHeight: 24, color: theme.text },
-  error: { fontSize: 14, color: theme.danger },
+  heading: { gap: 2 },
+  section: { gap: 12 },
+  title: type.screen,
+  text: type.body,
+  error: { ...type.detail, fontSize: 14, color: theme.danger },
+  tile: { padding: 0, marginBottom: 10 },
   row: {
-    minHeight: TOUCH_TARGET, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12,
-    paddingVertical: 12, borderBottomWidth: 1, borderColor: theme.border,
+    minHeight: 56, minWidth: TOUCH_TARGET, flexDirection: 'row', alignItems: 'center',
+    justifyContent: 'space-between', gap: 12, paddingVertical: 12, paddingHorizontal: 15,
   },
-  rowText: { flex: 1, gap: 2 },
-  rowLabel: { fontSize: 16, color: theme.text },
-  badge: { fontSize: 14, fontWeight: '600', color: theme.textMuted },
-  detail: { fontSize: 14, color: theme.textMuted },
-  arrow: { fontSize: 20, color: theme.textMuted },
+  pressed: { backgroundColor: theme.tintBlue },
+  compact: { minHeight: TOUCH_TARGET, paddingVertical: 0, paddingHorizontal: 0, alignSelf: 'flex-start' },
+  rowText: { flexShrink: 1, gap: 3 },
+  link: { ...type.name, fontSize: 13, color: theme.blue },
+  badge: { ...type.detail, fontFamily: theme.font.semi },
 });

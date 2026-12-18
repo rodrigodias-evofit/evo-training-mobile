@@ -1,3 +1,4 @@
+import { GlassCard } from '@/components/ginga';
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { ApiClient } from '@/api/client';
@@ -7,7 +8,7 @@ import { call, refusalText, useLoad, useSending } from '@/components/request';
 import { RequestState } from '@/components/request-state';
 import { StateEmpty } from '@/components/states';
 import { messages } from '@/core/i18n/messages.pt-BR';
-import { theme } from '@/core/theme';
+import { type } from '@/core/theme';
 
 interface SheetScreenProps {
   client: ApiClient;
@@ -53,14 +54,14 @@ export function SheetScreen({ client, onInjuries, onMarks, onConsent }: SheetScr
   return (
     <Page>
       {empty ? <StateEmpty title={messages.sheet.empty} description={messages.sheet.askCoach} /> : (
-        <>
+        <GlassCard>
           <Row label={messages.sheet.goal} value={goal && messages.sheet.goals[goal]} />
           <Row label={messages.sheet.level} value={level && messages.sheet.levels[level]} />
           <Row label={messages.sheet.days} value={daysPerWeek} />
           <Row label={messages.sheet.minutes} value={minutesPerSession} />
           <Row label={messages.sheet.equipment} value={profile.bodyweightOnly ? messages.sheet.bodyweightOnly : profile.equipment.map(nameOf).join(', ')} />
           <Paragraph>{messages.sheet.askCoach}</Paragraph>
-        </>
+        </GlassCard>
       )}
       <Toggle
         label={messages.sheet.board} states={messages.sheet.boardStates} on={wanted ?? profile.showOnBoard} busy={sending}
@@ -83,6 +84,6 @@ const Row = ({ label, value }: { label: string; value: string | number | null })
 );
 
 const styles = StyleSheet.create({
-  label: { fontSize: 14, color: theme.textMuted },
-  value: { fontSize: 16, color: theme.text },
+  label: type.label,
+  value: type.name,
 });

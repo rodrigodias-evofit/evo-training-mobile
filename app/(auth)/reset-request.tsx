@@ -2,7 +2,6 @@ import { useRouter } from 'expo-router';
 import { StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
-import { theme } from '@/core/theme';
 import { ResetRequestScreen } from '@/features/auth/reset-screens';
 
 export default function ResetRequestRoute() {
@@ -14,4 +13,4 @@ export default function ResetRequestRoute() {
   );
 }
 
-const styles = StyleSheet.create({ page: { flex: 1, backgroundColor: theme.background } });
+const styles = StyleSheet.create({ page: { flex: 1 } });

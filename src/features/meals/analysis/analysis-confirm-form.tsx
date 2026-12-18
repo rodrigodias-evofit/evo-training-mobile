@@ -82,7 +82,7 @@ export function AnalysisConfirmForm({ analysis, blocked, busy, failure, onConfir
 
 const styles = StyleSheet.create({
   box: { gap: 8 },
-  title: { fontSize: 16, fontWeight: '600', color: theme.text },
-  text: { fontSize: 16, lineHeight: 24, color: theme.text },
-  warning: { fontSize: 16, lineHeight: 24, fontWeight: '600', color: theme.text },
+  title: { fontSize: 15, fontFamily: theme.font.semi, color: theme.text },
+  text: { fontFamily: theme.font.body, fontSize: 15, lineHeight: 22, color: theme.text },
+  warning: { fontSize: 16, lineHeight: 24, fontFamily: theme.font.semi, color: theme.text },
 });

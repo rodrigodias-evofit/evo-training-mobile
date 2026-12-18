@@ -1,3 +1,4 @@
+import { GlassCard } from '@/components/ginga';
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Button } from '@/components/button';
@@ -59,9 +60,9 @@ export function AccessList({ api, onConsent }: AccessListProps) {
       <Paragraph>{t.intro}</Paragraph>
       <View role="list">
         {items.map((event) => (
-          <View role="listitem" key={event.id} style={styles.row}>
+          <GlassCard role="listitem" key={event.id} style={styles.row}>
             <Text style={styles.text}>{accessLine(event)}</Text>
-          </View>
+          </GlassCard>
         ))}
       </View>
       <Alert>{error?.from === first ? error.text : null}</Alert>
@@ -71,6 +72,6 @@ export function AccessList({ api, onConsent }: AccessListProps) {
 }
 
 const styles = StyleSheet.create({
-  row: { paddingVertical: 12, borderBottomWidth: 1, borderColor: theme.border },
-  text: { fontSize: 16, lineHeight: 24, color: theme.text },
+  row: { marginBottom: 10 },
+  text: { fontFamily: theme.font.body, fontSize: 15, lineHeight: 22, color: theme.text },
 });

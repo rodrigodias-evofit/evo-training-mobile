@@ -1,3 +1,4 @@
+import { ScreenLayout, stackOptions } from '@/components/background';
 import { Stack } from 'expo-router';
 import { messages } from '@/core/i18n/messages.pt-BR';
 
@@ -7,8 +8,8 @@ export const unstable_settings = { initialRouteName: 'index' };
 /** Pilha da aba "Refeições" (HIST-ET-023). */
 export default function MealsLayout() {
   return (
-    <Stack>
-      <Stack.Screen name="index" options={{ title: messages.meals.title }} />
+    <Stack screenOptions={stackOptions} screenLayout={ScreenLayout}>
+      <Stack.Screen name="index" options={{ headerShown: false, title: messages.meals.title }} />
       <Stack.Screen name="nova" options={{ title: messages.meals.newTitle }} />
       <Stack.Screen name="[mealId]" options={{ title: messages.meals.editTitle }} />
     </Stack>

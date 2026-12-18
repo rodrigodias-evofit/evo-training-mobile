@@ -1,3 +1,4 @@
+import { GlassCard } from '@/components/ginga';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Button } from '@/components/button';
@@ -39,29 +40,29 @@ export function PendingList({ onOpenConsent, now = Date.now }: { onOpenConsent: 
       {isStale(summary, now()) ? <Notice>{t.stale}</Notice> : null}
       {engineState.kind === 'needs-relogin' ? <Notice>{t.needsRelogin}</Notice> : null}
       {summary.heldByConsent > 0 ? (
-        <View style={styles.box}>
+        <GlassCard>
           <Notice>{t.consentHeld}</Notice>
           <Button variant="secondary" label={t.openConsent} onPress={onOpenConsent} />
-        </View>
+        </GlassCard>
       ) : null}
       {summary.unsupported > 0 ? <Notice>{t.unsupported}</Notice> : null}
       {photos.map((photo) => (
-        <View key={photo.id} style={styles.box}>
+        <GlassCard key={photo.id}>
           <Notice>{t.photoDropped}</Notice>
           <Button variant="secondary" label={t.understood} onPress={() => void dismissPhotoNotice(training.sync.store, photo.id).then(reload)} />
-        </View>
+        </GlassCard>
       ))}
       {summary.dead.length > 0 ? (
         <Section title={t.deadTitle}>
           <Paragraph>{t.keptLocal}</Paragraph>
           <View role="list" style={styles.list}>
             {summary.dead.map((note) => (
-              <View role="listitem" key={note.seq} style={styles.box}>
+              <GlassCard role="listitem" key={note.seq}>
                 <Text style={styles.text}>{t.deadItem(entityName(note.entity), t.reasons[note.reason] ?? t.reasons.servidor ?? '')}</Text>
                 {note.reason === 'DUPLICATE_RESULT' ? <Text style={styles.text}>{t.duplicateKept}</Text> : null}
                 <Button variant="secondary" label={t.discard} accessibilityLabel={t.discardLabel(entityName(note.entity))}
                   onPress={() => void discardDead(training.sync.store, note.seq).then(reload)} />
-              </View>
+              </GlassCard>
             ))}
           </View>
         </Section>
@@ -72,6 +73,5 @@ export function PendingList({ onOpenConsent, now = Date.now }: { onOpenConsent: 
 
 const styles = StyleSheet.create({
   list: { gap: 8 },
-  box: { gap: 8, padding: 12, borderWidth: 1, borderColor: theme.border, borderRadius: 4 },
-  text: { fontSize: 16, lineHeight: 24, color: theme.text },
+  text: { fontFamily: theme.font.body, fontSize: 15, lineHeight: 22, color: theme.text },
 });

@@ -1,3 +1,4 @@
+import { GlassCard } from '@/components/ginga';
 import { useEffect, useMemo, useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/button';
@@ -191,12 +192,12 @@ export function MealFormScreen({ meal, deps, isAthlete, onDone, onConsent, now =
       </Section>
 
       {status === 'failed' ? (
-        <View role="alert" style={styles.box}>
+        <GlassCard role="alert">
           <Notice>{t.photoFailed}</Notice>
           {failure ? <Notice>{failure}</Notice> : null}
           {retryable ? <Button label={t.photoRetry} onPress={() => void save()} /> : null}
           <Button variant={retryable ? 'secondary' : 'primary'} label={t.photoSkip} onPress={() => void save(false)} />
-        </View>
+        </GlassCard>
       ) : (
         <>
           <Alert>{failure}</Alert>
@@ -206,11 +207,11 @@ export function MealFormScreen({ meal, deps, isAthlete, onDone, onConsent, now =
 
       {meal ? (
         asking ? (
-          <View role="alert" style={styles.box}>
+          <GlassCard role="alert">
             <Notice>{t.removeQuestion}</Notice>
             <Button label={t.removeConfirm} onPress={() => void remove()} />
             <Button variant="secondary" label={t.keep} onPress={() => setAsking(false)} />
-          </View>
+          </GlassCard>
         ) : (
           <Button variant="secondary" label={t.remove} onPress={() => setAsking(true)} />
         )
@@ -238,8 +239,7 @@ export function MealEditScreen({ mealId, onBack, ...rest }: Omit<MealFormProps, 
 }
 
 const styles = StyleSheet.create({
-  full: { flex: 1, backgroundColor: theme.background },
+  full: { flex: 1 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  box: { gap: 8, padding: 12, borderWidth: 1, borderColor: theme.border, borderRadius: 4 },
   photo: { width: '100%', aspectRatio: 4 / 3, backgroundColor: theme.background },
 });

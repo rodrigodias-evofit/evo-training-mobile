@@ -1,3 +1,4 @@
+import { Chip, GlassCard } from '@/components/ginga';
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { ApiClient } from '@/api/client';
@@ -87,10 +88,10 @@ export function DevicesScreen({ client, onEndCurrent, checkLeave = async () => n
       ) : null}
       <View role="list">
         {devices.map((device) => (
-          <View role="listitem" key={device.id} style={styles.device}>
+          <GlassCard role="listitem" key={device.id} style={styles.device}>
             <View style={styles.info}>
               <Text style={styles.name}>{nameOf(device)}</Text>
-              {device.current ? <Text style={styles.badge}>{messages.devices.current}</Text> : null}
+              {device.current ? <Chip>{messages.devices.current}</Chip> : null}
               {device.deviceLabel ? <Text style={styles.detail}>{messages.devices.client[device.client]}</Text> : null}
               <Text style={styles.detail}>{messages.devices.lastUsed(formatDate(device.lastUsedAt), formatTime(device.lastUsedAt))}</Text>
             </View>
@@ -101,7 +102,7 @@ export function DevicesScreen({ client, onEndCurrent, checkLeave = async () => n
               busy={sending}
               onPress={() => void end(device)}
             />
-          </View>
+          </GlassCard>
         ))}
       </View>
       {hasOthers ? (
@@ -118,9 +119,8 @@ export function DevicesScreen({ client, onEndCurrent, checkLeave = async () => n
 }
 
 const styles = StyleSheet.create({
-  device: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderColor: theme.border },
-  info: { flex: 1, gap: 2 },
-  name: { fontSize: 16, fontWeight: '600', color: theme.text },
-  badge: { fontSize: 14, fontWeight: '600', color: theme.textMuted },
-  detail: { fontSize: 14, color: theme.textMuted },
+  device: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, marginBottom: 10 },
+  info: { flexGrow: 1, flexBasis: 145, gap: 2 },
+  name: { fontSize: 15, fontFamily: theme.font.semi, color: theme.text },
+  detail: { fontFamily: theme.font.body, fontSize: 14, color: theme.textMuted },
 });

@@ -4,71 +4,97 @@ import { Button } from '@/components/button';
 import { Alert } from '@/components/page';
 import { formatDay, formatWeekday } from '@/core/i18n/format';
 import { messages } from '@/core/i18n/messages.pt-BR';
-import { theme } from '@/core/theme';
+import { hardShadow, theme, type } from '@/core/theme';
 import { videoSearchUrl } from '@/core/video-search';
-import type { AthleteBlock, AthleteItem } from './api';
+import { Chip, DayCard, GlassCard, ProgressBar, SectionLabel } from '@/components/ginga';
+import { Exercise } from '../components/exercise';
+import { completedItems, useDayProgress } from '../components/progress';
+import type { AthleteBlock } from './api';
 import { hasWorkout, partsOf, type PlanDay } from './plan';
-import { amountText, formatTexts, loadTexts } from './prescription';
+import { formatTexts } from './prescription';
 import { useWeek } from './week-provider';
 
+const t = messages.week;
 interface DayProps {
   day: PlanDay;
   isToday: boolean;
-  /** `short`: sem nota, sem vídeo e sem a explicação do formato. Serve à lista da semana, que abre o dia completo. */
   short?: boolean;
+  completed?: Set<string>;
+  minutes?: number | null;
   children?: ReactNode;
 }
 
-/** Um dia de treino, só para leitura. */
-export function DayView({ day, isToday, short = false, children }: DayProps) {
+export function TodayWorkout({ day, versionId, children }: { day: PlanDay; versionId: string; children?: ReactNode }) {
+  const { sets, minutes } = useDayProgress(versionId, day.dayIndex);
+  const completed = completedItems(day.blocks.flatMap((block) => block.items), sets);
+  return <DayView day={day} isToday completed={completed} minutes={minutes}>{children}</DayView>;
+}
+
+export function DayView({ day, isToday, short, completed, minutes, children }: DayProps) {
   const { dayIndex, date, title } = day;
+  const heading = date ? t.dayOn(dayIndex, formatWeekday(date), formatDay(date)) : t.day(dayIndex);
+  const count = day.blocks.reduce((sum, block) => sum + block.items.length, 0);
   const parts = partsOf(day);
+  const content = parts.map(({ part, blocks }) => (
+    <View key={part} style={styles.part}>
+      {parts.length > 1 || part > 1 ? <SectionLabel title={t.part(part)} /> : null}
+      {blocks.map((block) => <BlockView key={block.id} block={block} short={short} completed={completed} />)}
+    </View>
+  ));
+
+  if (short) {
+    const summary = (
+      <>
+        {isToday ? <Chip>{t.todayBadge}</Chip> : null}
+        <Text role="heading" style={type.name}>{heading}</Text>
+        {title && !day.blocks.some((block) => (block.title ?? t.kinds[block.kind]) === title)
+          ? <Text style={type.name}>{title}</Text> : null}
+        {!hasWorkout(day) ? <Text style={type.detail}>{t.noWorkout}</Text> : null}
+        {content}
+        {children}
+      </>
+    );
+    return hasWorkout(day) ? <GlassCard focused={isToday}>{summary}</GlassCard>
+      : <View style={[styles.rest, isToday && hardShadow]}>{summary}</View>;
+  }
+
   return (
-    <View style={[styles.day, isToday && styles.today]}>
-      {isToday ? <Text style={styles.badge}>{messages.week.todayBadge}</Text> : null}
-      <Text role="heading" style={styles.heading}>
-        {date ? messages.week.dayOn(dayIndex, formatWeekday(date), formatDay(date)) : messages.week.day(dayIndex)}
-      </Text>
-      {title ? <Text style={styles.title}>{title}</Text> : null}
-      {hasWorkout(day) ? null : <Text style={styles.text}>{messages.week.noWorkout}</Text>}
-      {parts.map(({ part, blocks }) => (
-        <View key={part} style={styles.part}>
-          {parts.length > 1 || part > 1 ? <Text role="heading" style={styles.title}>{messages.week.part(part)}</Text> : null}
-          {blocks.map((block) => <BlockView key={block.id} block={block} short={short} />)}
-        </View>
-      ))}
-      {children}
+    <View style={styles.day}>
+      <DayCard badge={completed ? [t.day(dayIndex), title].filter(Boolean).join(' · ') : heading}
+        detail={minutes ? t.approxMinutes(minutes) : undefined}
+        title={completed ? t.todayTitle : title || t.dayTitle} label={heading}>
+        {completed && count > 0 ? (
+          <ProgressBar value={Math.round(100 * completed.size / count)} label={t.progress(completed.size, count)} />
+        ) : null}
+        {children}
+      </DayCard>
+      {content}
     </View>
   );
 }
 
-function BlockView({ block, short }: { block: AthleteBlock; short: boolean }) {
-  const kind = messages.week.kinds[block.kind];
+function BlockView({ block, short, completed }: { block: AthleteBlock; short?: boolean; completed?: Set<string> }) {
+  const kind = t.kinds[block.kind];
+  const defaultTitle = block.kind === 'accessory' ? t.accessories : kind;
+  const title = block.title || defaultTitle;
   const format = formatTexts(block);
   return (
     <View style={styles.block}>
-      <Text role="heading" style={styles.blockTitle}>{block.title ?? kind}</Text>
-      {block.title && block.title !== kind ? <Text style={styles.detail}>{kind}</Text> : null}
-      {format ? <Text style={styles.strong}>{format.name}</Text> : null}
-      {format?.help && !short ? <Text style={styles.detail}>{format.help}</Text> : null}
-      {block.description ? <Text style={styles.text}>{block.description}</Text> : null}
+      <SectionLabel title={title} detail={block.items.length ? t.exercises(block.items.length) : undefined} />
+      {title !== kind && title !== defaultTitle ? <Text style={type.detail}>{kind}</Text> : null}
+      {format ? <Text style={type.name}>{format.name}</Text> : null}
+      {format?.help && !short ? <Text style={type.detail}>{format.help}</Text> : null}
+      {block.description ? <Text style={type.body}>{block.description}</Text> : null}
       <View role="list" style={styles.items}>
-        {[...block.items].sort((a, b) => a.position - b.position).map((item) => <ItemView key={item.id} item={item} short={short} />)}
+        {[...block.items].sort((a, b) => a.position - b.position).map((item) => {
+          const exercise = (
+            <Exercise item={item} compact={short} done={completed?.has(item.id)}
+              video={item.videoQuery && !short ? <VideoButton query={item.videoQuery} name={item.exerciseName} /> : null} />
+          );
+          return short ? <View key={item.id} role="listitem" style={styles.summary}>{exercise}</View>
+            : <GlassCard key={item.id} role="listitem">{exercise}</GlassCard>;
+        })}
       </View>
-    </View>
-  );
-}
-
-function ItemView({ item, short }: { item: AthleteItem; short: boolean }) {
-  const { marks } = useWeek();
-  const amount = amountText(item);
-  return (
-    <View role="listitem" style={styles.item}>
-      <Text style={styles.strong}>{item.exerciseName}</Text>
-      {amount ? <Text style={styles.text}>{amount}</Text> : null}
-      {loadTexts(item, marks).map((text) => <Text key={text} style={styles.text}>{text}</Text>)}
-      {item.note && !short ? <Text style={styles.text}>{messages.week.note(item.note)}</Text> : null}
-      {item.videoQuery && !short ? <VideoButton query={item.videoQuery} name={item.exerciseName} /> : null}
     </View>
   );
 }
@@ -86,8 +112,8 @@ function VideoButton({ query, name }: { query: string; name: string }) {
     <>
       <View style={styles.video}>
         <Button
-          variant="secondary" disabled={offline} onPress={() => void open()}
-          label={offline ? messages.week.videoOffline : messages.week.video}
+          variant="link" href={videoSearchUrl(query)} disabled={offline} onPress={() => void open()}
+          label={offline ? messages.week.videoOffline : messages.week.video.toLowerCase()}
           accessibilityLabel={offline ? messages.week.videoOfflineLabel(name) : messages.week.videoLabel(name)}
         />
       </View>
@@ -97,21 +123,11 @@ function VideoButton({ query, name }: { query: string; name: string }) {
 }
 
 const styles = StyleSheet.create({
-  day: { gap: 8, padding: 12, borderWidth: 1, borderColor: theme.border, borderRadius: 4 },
-  today: { borderWidth: 3, borderColor: theme.text },
-  badge: {
-    alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 4,
-    fontSize: 14, fontWeight: '700', color: theme.accentFg, backgroundColor: theme.text,
-  },
-  heading: { fontSize: 18, fontWeight: '600', color: theme.text },
-  title: { fontSize: 16, fontWeight: '600', color: theme.text },
-  part: { gap: 12, paddingTop: 8 },
-  block: { gap: 4, paddingTop: 12, borderTopWidth: 1, borderColor: theme.border },
-  blockTitle: { fontSize: 16, fontWeight: '700', color: theme.text },
-  items: { gap: 12, paddingTop: 4 },
-  item: { gap: 2 },
-  strong: { fontSize: 16, fontWeight: '600', color: theme.text },
-  text: { fontSize: 16, lineHeight: 24, color: theme.text },
-  detail: { fontSize: 14, lineHeight: 20, color: theme.textMuted },
-  video: { alignSelf: 'flex-start', maxWidth: '100%', paddingTop: 4 },
+  day: { gap: 26 },
+  rest: { gap: 6, padding: 15, borderRadius: theme.radius.md, borderWidth: theme.borderWidth, borderColor: theme.line, backgroundColor: theme.surface },
+  part: { gap: 22 },
+  block: { gap: 10 },
+  items: { gap: 12 },
+  summary: { borderTopWidth: 1, borderColor: theme.line, paddingTop: 10 },
+  video: { maxWidth: '100%', marginVertical: -12 },
 });

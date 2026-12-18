@@ -98,7 +98,7 @@ test('ciclo real: 20 séries sem internet, contador zera com a rede de volta, 1 
     await button(page, 'Entrar').click();
     const body = await (await pack).json();
     expect(body.weeks.current.versionId).toBe(nv.body.versionId);
-    await expect(button(page, 'Começar treino')).toBeVisible();
+    await expect(button(page, 'Iniciar treino')).toBeVisible();
   });
 
   const times: number[] = [];
@@ -107,10 +107,10 @@ test('ciclo real: 20 séries sem internet, contador zera com a rede de volta, 1 
     await expect(page).toHaveURL(/\/semana$/);
     await context.setOffline(true);
     const openToday = await timed(page, page.getByRole('tab', { name: 'Hoje' }),
-      `() => [...document.querySelectorAll('[role=button]')].some((element) => !element.closest('[inert]') && element.textContent === 'Começar treino')`);
+      `() => [...document.querySelectorAll('[role=button]')].some((element) => !element.closest('[inert]') && element.textContent === 'Iniciar treino')`);
     console.log(`abrir "Hoje" sem internet: ${Math.round(openToday)} ms`);
     expect(openToday, 'abrir "Hoje" sem internet').toBeLessThanOrEqual(1000);
-    await button(page, 'Começar treino').click();
+    await button(page, 'Iniciar treino').click();
     await expect(shown(page, page.getByText('Você está sem internet. O treino e os registros continuam. O vídeo precisa de internet.', { exact: true }))).toBeVisible();
     await expect(counter(page)).toHaveText('1 para enviar'); // a sessão
 

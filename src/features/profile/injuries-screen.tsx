@@ -1,3 +1,4 @@
+import { GlassCard } from '@/components/ginga';
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { ApiClient } from '@/api/client';
@@ -110,13 +111,13 @@ export function InjuriesScreen({ client, visit = 0, onConsent }: InjuriesScreenP
     <Page>
       <Paragraph>{messages.injuries.doctor}</Paragraph>
       {hidden ? (
-        <View style={styles.card}>
+        <GlassCard>
           <Alert>{messages.injuries.hidden}</Alert>
           <Button label={messages.injuries.activate} onPress={onConsent} />
           <Button variant="secondary" label={messages.injuries.export} onPress={() => setSoon(true)} />
           <Button variant="secondary" label={messages.injuries.erase} onPress={() => setSoon(true)} />
           {soon ? <Notice>{messages.injuries.soon}</Notice> : null}
-        </View>
+        </GlassCard>
       ) : null}
       <Alert>{listError}</Alert>
       <SlowNotice slow={slow} />
@@ -133,7 +134,7 @@ export function InjuriesScreen({ client, visit = 0, onConsent }: InjuriesScreenP
       {!hidden && injuries.length === 0 && !draft ? <StateEmpty title={messages.injuries.empty} /> : null}
       <View role="list">
         {injuries.map((injury) => (
-          <View role="listitem" key={injury.id} style={styles.injury}>
+          <GlassCard role="listitem" key={injury.id} style={styles.injury}>
             <View style={styles.info}>
               <Text style={styles.name}>{messages.injuries.regions[injury.region]}</Text>
               <Text style={styles.badge}>{injury.status === 'active' ? messages.injuries.active : messages.injuries.closed}</Text>
@@ -155,7 +156,7 @@ export function InjuriesScreen({ client, visit = 0, onConsent }: InjuriesScreenP
                 accessibilityLabel={messages.injuries.endLabel(messages.injuries.regions[injury.region], formatDay(injury.startedOn))}
               />
             ) : null}
-          </View>
+          </GlassCard>
         ))}
       </View>
     </Page>
@@ -199,12 +200,11 @@ function InjuryForm({ draft, errors, patterns, disabled, sending, onChange, onSa
 }
 
 const styles = StyleSheet.create({
-  card: { gap: 12, padding: 16, borderWidth: 1, borderColor: theme.border, borderRadius: 4 },
   ask: { flexBasis: '100%', gap: 8 },
-  injury: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderColor: theme.border },
-  info: { flex: 1, gap: 2 },
-  name: { fontSize: 16, fontWeight: '600', color: theme.text },
-  badge: { fontSize: 14, fontWeight: '600', color: theme.textMuted },
-  detail: { fontSize: 14, color: theme.textMuted },
-  note: { fontSize: 14, color: theme.text },
+  injury: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, marginBottom: 10 },
+  info: { flexGrow: 1, flexBasis: 145, gap: 2 },
+  name: { fontSize: 15, fontFamily: theme.font.semi, color: theme.text },
+  badge: { fontSize: 14, fontFamily: theme.font.semi, color: theme.textMuted },
+  detail: { fontFamily: theme.font.body, fontSize: 14, color: theme.textMuted },
+  note: { fontFamily: theme.font.body, fontSize: 14, color: theme.text },
 });

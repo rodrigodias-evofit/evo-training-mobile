@@ -103,11 +103,11 @@ export function WodListScreen({ api, onOpen, onConsent, onOpenPending }: ListPro
   const local = useLocalWods(items.flatMap((wod) => (wod.myResult ? [wod.myResult.id] : [])));
   if (state.status !== 'ready') return <RequestState state={state} offlineHelp={t.offline} onRetry={() => void reload()} onConsent={onConsent} />;
   return (
-    <Page>
+    <Page title={t.listTitle}>
       {state.data.offline ? <Notice>{t.offlineList}</Notice> : null}
       <PendingBadge onOpenPending={onOpenPending} />
       {items.length === 0 ? <StateEmpty title={t.empty} description={t.emptyHelp} action={{ label: messages.week.reload, onPress: () => void reload() }} /> : (
-        <View role="list">
+        <View role="list" style={{ gap: 12 }}>
           {items.map((wod) => (
             <View role="listitem" key={wod.id}>
               <WodCard wod={wod} recorded={hasResult(resultView(wod, local))} onOpen={() => onOpen(wod.id)} />
@@ -273,6 +273,6 @@ function PdfDownload({ api, wodId, ready, online }: { api: WodApi; wodId: string
 const styles = StyleSheet.create({
   box: { gap: 8 },
   stack: { gap: 8 },
-  strong: { fontSize: 16, fontWeight: '600', color: theme.text },
-  text: { fontSize: 16, lineHeight: 24, color: theme.text },
+  strong: { fontSize: 15, fontFamily: theme.font.semi, color: theme.text },
+  text: { fontFamily: theme.font.body, fontSize: 15, lineHeight: 22, color: theme.text },
 });

@@ -262,7 +262,7 @@ function Body({ phase, slow, queued, confirming, confirmFailure, onAnalyze, onRe
 }
 
 const styles = StyleSheet.create({
-  panel: { flexGrow: 0, maxHeight: '50%', backgroundColor: theme.background, borderBottomWidth: 1, borderColor: theme.border },
+  panel: { flexGrow: 0, maxHeight: '50%', backgroundColor: theme.background, borderBottomWidth: 1, borderColor: theme.line },
   content: { width: '100%', maxWidth: 640, alignSelf: 'center', paddingHorizontal: 24, paddingVertical: 16 },
   box: { gap: 8 },
 });

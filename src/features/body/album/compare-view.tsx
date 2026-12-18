@@ -183,6 +183,6 @@ const styles = StyleSheet.create({
   photo: { width: '100%', aspectRatio: 3 / 4, backgroundColor: theme.background },
   sides: { flexDirection: 'row', gap: 8 },
   side: { flex: 1, minWidth: 0, gap: 8 },
-  sideTitle: { fontSize: 16, fontWeight: '600', color: theme.text },
-  small: { fontSize: 14, lineHeight: 20, color: theme.text },
+  sideTitle: { fontSize: 15, fontFamily: theme.font.semi, color: theme.text },
+  small: { fontFamily: theme.font.body, fontSize: 14, lineHeight: 20, color: theme.text },
 });

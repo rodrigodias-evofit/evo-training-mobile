@@ -3,7 +3,6 @@ import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
 import { auth, localStore } from '@/core/auth';
-import { theme } from '@/core/theme';
 import { TermsScreen } from '@/features/settings';
 import { LeaveQuestion } from '@/components/leave-question';
 import { createLeaveFlow } from '@/features/training';
@@ -41,4 +40,4 @@ export default function TermsRoute() {
   );
 }
 
-const styles = StyleSheet.create({ page: { flex: 1, backgroundColor: theme.background }, question: { padding: 16 } });
+const styles = StyleSheet.create({ page: { flex: 1 }, question: { padding: 16 } });

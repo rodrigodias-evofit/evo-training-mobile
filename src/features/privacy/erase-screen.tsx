@@ -103,6 +103,6 @@ export function EraseScreen({ flow, online, unsent }: EraseScreenProps) {
 }
 
 const styles = StyleSheet.create({
-  question: { gap: 8, padding: 12, borderWidth: 2, borderColor: theme.danger, borderRadius: 4 },
-  text: { fontSize: 16, lineHeight: 24, color: theme.text },
+  question: { gap: 8, padding: 12, borderWidth: 2, borderColor: theme.danger, borderRadius: theme.radius.md },
+  text: { fontFamily: theme.font.body, fontSize: 15, lineHeight: 22, color: theme.text },
 });

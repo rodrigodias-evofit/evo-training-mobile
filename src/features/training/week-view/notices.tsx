@@ -1,4 +1,5 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { GlassCard } from '@/components/ginga';
+import { StyleSheet, Text } from 'react-native';
 import { Button } from '@/components/button';
 import { Notice } from '@/components/page';
 import { formatDay } from '@/core/i18n/format';
@@ -13,11 +14,11 @@ export function RepublishedNotice({ data: { republished, current } }: { data: Cu
   const { readVersionId, confirmRead } = useWeek();
   if (!republished || !current || current.versionId === readVersionId) return null;
   return (
-    <View style={styles.box}>
+    <GlassCard>
       <Notice>{messages.week.republished}</Notice>
       {current.changeSummary ? <Text style={styles.text}>{current.changeSummary}</Text> : null}
       <Button variant="secondary" label={messages.week.republishedRead} onPress={() => confirmRead(current.versionId)} />
-    </View>
+    </GlassCard>
   );
 }
 
@@ -27,15 +28,14 @@ export function OutdatedNotice({ outdated, today, data }: { outdated: Outdated; 
   // Sem internet, o dia pode vir do relógio do aparelho (L-106). A próxima leitura da API corrige.
   const deviceDay = data !== undefined && isDeviceDay(data);
   return (
-    <View style={styles.box}>
+    <GlassCard>
       <Notice>{messages.week.outdated[outdated]}</Notice>
       <Text style={styles.text}>{deviceDay ? messages.training.deviceClock : messages.week.readOn(formatDay(today))}</Text>
       {outdated === 'updating' ? null : <Button variant="secondary" label={messages.state.retry} onPress={() => void refresh()} />}
-    </View>
+    </GlassCard>
   );
 }
 
 const styles = StyleSheet.create({
-  box: { gap: 8, padding: 12, borderWidth: 1, borderColor: theme.border, borderRadius: 4 },
-  text: { fontSize: 14, lineHeight: 20, color: theme.text },
+  text: { fontFamily: theme.font.body, fontSize: 14, lineHeight: 20, color: theme.text },
 });

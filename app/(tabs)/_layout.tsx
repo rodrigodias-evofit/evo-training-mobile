@@ -1,6 +1,10 @@
+import { PlatformPressable } from 'expo-router/react-navigation';
+import { Calendar, ChartColumn, Dumbbell, House, Target, User } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Frost, frostStyle } from '@/components/frost';
 import { Tabs } from 'expo-router/js-tabs';
 import { useCallback, useEffect, type ReactNode } from 'react';
-import { AppState, Image, StyleSheet, View, type ColorValue } from 'react-native';
+import { AppState, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { api } from '@/core/api';
 import { auth, localStore, refreshMeOnForeground, useSession } from '@/core/auth';
 import { messages } from '@/core/i18n/messages.pt-BR';
@@ -8,43 +12,6 @@ import { theme } from '@/core/theme';
 import { SessionGate } from '@/features/settings';
 import { SyncProvider } from '@/core/sync/sync-provider';
 import { WeekProvider, withOfflinePack, type WeekSource } from '@/features/training';
-
-const homeIcon = require('@/assets/images/tabIcons/home.png');
-
-const ProfileIcon = ({ color, size }: { color: ColorValue; size: number }) => (
-  <View style={[styles.person, { width: size, height: size }]}>
-    <View style={{ width: size * 0.4, height: size * 0.4, borderRadius: size, backgroundColor: color }} />
-    <View style={{ width: size * 0.75, height: size * 0.38, borderTopLeftRadius: size, borderTopRightRadius: size, backgroundColor: color }} />
-  </View>
-);
-
-const WeekIcon = ({ color, size }: { color: ColorValue; size: number }) => (
-  <View style={{ width: size, height: size, padding: size * 0.1 }}>
-    <View style={{ flex: 1, borderWidth: 2, borderTopWidth: size * 0.25, borderColor: color, borderRadius: 3 }} />
-  </View>
-);
-
-const WodIcon = ({ color, size }: { color: ColorValue; size: number }) => (
-  <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
-    <View style={{ width: size * 0.8, height: size * 0.3, borderRadius: 2, backgroundColor: color }} />
-  </View>
-);
-
-// HIST-ET-023: prato visto de cima.
-const MealIcon = ({ color, size }: { color: ColorValue; size: number }) => (
-  <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
-    <View style={{ width: size * 0.85, height: size * 0.85, borderRadius: size, borderWidth: 2, borderColor: color, alignItems: 'center', justifyContent: 'center' }}>
-      <View style={{ width: size * 0.4, height: size * 0.4, borderRadius: size, borderWidth: 2, borderColor: color }} />
-    </View>
-  </View>
-);
-
-// HIST-ET-025: três barras que sobem, como um gráfico.
-const EvolutionIcon = ({ color, size }: { color: ColorValue; size: number }) => (
-  <View style={{ width: size, height: size, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: size * 0.1, paddingBottom: size * 0.1 }}>
-    {[0.35, 0.55, 0.8].map((h) => <View key={h} style={{ width: size * 0.18, height: size * h, borderRadius: 2, backgroundColor: color }} />)}
-  </View>
-);
 
 const isCurrentUser = (userId: string) => {
   const session = auth.getState();
@@ -72,32 +39,55 @@ function SessionWeek({ children }: { children: ReactNode }) {
   );
 }
 
+const tabs = [
+  ['hoje', messages.tabs.today, House],
+  ['semana', messages.tabs.week, Calendar],
+  ['wod', messages.tabs.wod, Dumbbell],
+  ['perfil', messages.tabs.profile, User],
+  ['refeicoes', messages.meals.tab, Target],
+  ['evolucao', messages.measurements.tab, ChartColumn],
+] as const;
+
+function TabBackground() {
+  return <View style={styles.back}><Frost radius={theme.blur.nav} color={theme.nav} /></View>;
+}
+
 export default function TabsLayout() {
+  const { bottom } = useSafeAreaInsets();
+  const narrow = useWindowDimensions().width < 370;
   return (
     <SessionGate area="app">
       <SessionWeek>
-        <Tabs screenOptions={{ tabBarActiveTintColor: theme.accent }}>
-          {/* O cabeçalho de "Hoje" é da pilha em `hoje/_layout.tsx`. */}
-          <Tabs.Screen
-            name="hoje"
-            options={{
-              title: messages.tabs.today,
-              headerShown: false,
-              tabBarIcon: ({ color, size }) => <Image source={homeIcon} tintColor={color as string} style={{ width: size, height: size }} />,
-            }}
-          />
-          {/* O cabeçalho é da pilha em `semana/_layout.tsx`, `wod/_layout.tsx` e `perfil/_layout.tsx`. */}
-          <Tabs.Screen name="semana" options={{ title: messages.tabs.week, headerShown: false, tabBarIcon: WeekIcon }} />
-          <Tabs.Screen name="wod" options={{ title: messages.tabs.wod, headerShown: false, tabBarIcon: WodIcon }} />
-          <Tabs.Screen name="perfil" options={{ title: messages.tabs.profile, headerShown: false, tabBarIcon: ProfileIcon }} />
-          {/* HIST-ET-023: refeições. O cabeçalho é da pilha em `refeicoes/_layout.tsx`. */}
-          <Tabs.Screen name="refeicoes" options={{ title: messages.meals.tab, headerShown: false, tabBarIcon: MealIcon }} />
-          {/* HIST-ET-025: peso e medidas. O cabeçalho é da pilha em `evolucao/_layout.tsx`. */}
-          <Tabs.Screen name="evolucao" options={{ title: messages.measurements.tab, headerShown: false, tabBarIcon: EvolutionIcon }} />
+        <Tabs screenOptions={{
+          headerShown: false,
+          tabBarActiveTintColor: theme.accent,
+          tabBarInactiveTintColor: theme.textMuted,
+          tabBarStyle: [styles.bar, { height: 66 + bottom, paddingBottom: bottom + 8 }],
+          tabBarBackground: TabBackground,
+          tabBarIconStyle: { height: 22, width: 24 },
+          tabBarLabelPosition: 'below-icon',
+          tabBarButton: (props) => <PlatformPressable {...props} style={[props.style, styles.tab]} aria-current={props['aria-selected'] ? 'page' : undefined} />,
+        }}>
+          {tabs.map(([name, title, Icon]) => (
+            <Tabs.Screen key={name} name={name} options={{
+              title, tabBarAccessibilityLabel: title,
+              tabBarItemStyle: narrow ? { flex: name === 'refeicoes' || name === 'evolucao' ? 1.36 : 1, minWidth: 44 } : undefined,
+              tabBarIcon: ({ color }) => <Icon size={20} strokeWidth={2} color={color} aria-hidden />,
+              tabBarLabel: ({ focused, color }) => (
+                <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.label, focused && styles.active, { color }]}>{title}</Text>
+              ),
+            }} />
+          ))}
         </Tabs>
       </SessionWeek>
     </SessionGate>
   );
 }
 
-const styles = StyleSheet.create({ person: { alignItems: 'center', justifyContent: 'space-evenly' } });
+const styles = StyleSheet.create({
+  tab: { padding: 0, minHeight: 44, justifyContent: 'center', gap: 1 },
+  back: { ...StyleSheet.absoluteFill, ...frostStyle(theme.blur.nav), backgroundColor: theme.nav, borderTopWidth: theme.borderWidth, borderTopColor: theme.navBorder },
+  bar: { backgroundColor: 'transparent', paddingTop: 10, borderTopWidth: 0, elevation: 0 },
+  label: { fontFamily: theme.font.medium, fontSize: 10 },
+  active: { fontFamily: theme.font.heavy, textTransform: 'uppercase' },
+});

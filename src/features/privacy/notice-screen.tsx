@@ -72,7 +72,7 @@ export function NoticeScreen({ api, store, onConsent }: NoticeScreenProps) {
 
 const styles = StyleSheet.create({
   consent: { gap: 2, paddingVertical: 8 },
-  label: { fontSize: 16, fontWeight: '600', color: theme.text },
-  text: { fontSize: 16, lineHeight: 24, color: theme.text },
-  detail: { fontSize: 14, color: theme.textMuted },
+  label: { fontSize: 15, fontFamily: theme.font.semi, color: theme.text },
+  text: { fontFamily: theme.font.body, fontSize: 15, lineHeight: 22, color: theme.text },
+  detail: { fontFamily: theme.font.body, fontSize: 14, color: theme.textMuted },
 });

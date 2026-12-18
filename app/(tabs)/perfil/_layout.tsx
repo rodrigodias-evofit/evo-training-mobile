@@ -1,3 +1,4 @@
+import { ScreenLayout, stackOptions } from '@/components/background';
 import { Stack } from 'expo-router';
 import { messages } from '@/core/i18n/messages.pt-BR';
 
@@ -7,8 +8,8 @@ export const unstable_settings = { initialRouteName: 'index' };
 /** Uma pilha só para o perfil. Sem ela, cada tela nova de `perfil/` viraria uma aba. */
 export default function ProfileLayout() {
   return (
-    <Stack>
-      <Stack.Screen name="index" options={{ title: messages.profile.title }} />
+    <Stack screenOptions={stackOptions} screenLayout={ScreenLayout}>
+      <Stack.Screen name="index" options={{ headerShown: false, title: messages.profile.title }} />
       <Stack.Screen name="aparelhos" options={{ title: messages.devices.title }} />
       <Stack.Screen name="autorizacoes/index" options={{ title: messages.consents.title }} />
       <Stack.Screen name="autorizacoes/[kind]" options={{ title: messages.consents.title }} />

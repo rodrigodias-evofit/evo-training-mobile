@@ -1,3 +1,4 @@
+import { GlassCard } from '@/components/ginga';
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { ApiClient } from '@/api/client';
@@ -11,7 +12,7 @@ import { StateEmpty } from '@/components/states';
 import { formatDay, formatKg } from '@/core/i18n/format';
 import { maskDate, parseDate, parseKg, todayInBrasilia } from '@/core/i18n/input';
 import { messages } from '@/core/i18n/messages.pt-BR';
-import { theme } from '@/core/theme';
+import { theme, type } from '@/core/theme';
 
 type Mark = components['schemas']['AthleteMark'];
 type PutMark = components['schemas']['PutMarkRequest'];
@@ -62,11 +63,11 @@ export function MarksScreen({ client, onConsent }: MarksScreenProps) {
       {marks.length === 0 ? <StateEmpty title={messages.marks.empty} /> : <Paragraph>{messages.marks.intro}</Paragraph>}
       <View role="list">
         {marks.map((mark) => (
-          <View role="listitem" key={mark.exerciseId} style={styles.mark}>
+          <GlassCard role="listitem" key={mark.exerciseId} style={styles.mark}>
             <Text style={styles.name}>{mark.exerciseNamePt}</Text>
-            <Text style={styles.name}>{formatKg(mark.oneRmKg)}</Text>
+            <Text style={type.load}>{formatKg(mark.oneRmKg)}</Text>
             <Text style={styles.detail}>{messages.marks.measured(formatDay(mark.measuredOn), messages.marks.sources[mark.source])}</Text>
-          </View>
+          </GlassCard>
         ))}
       </View>
     </Page>
@@ -181,7 +182,7 @@ function MarkForm({ client, onSaved, onCancel }: { client: ApiClient; onSaved: (
 }
 
 const styles = StyleSheet.create({
-  mark: { gap: 2, paddingVertical: 12, borderBottomWidth: 1, borderColor: theme.border },
-  name: { fontSize: 16, fontWeight: '600', color: theme.text },
-  detail: { fontSize: 14, color: theme.textMuted },
+  mark: { gap: 2, marginBottom: 10 },
+  name: { fontSize: 15, fontFamily: theme.font.semi, color: theme.text },
+  detail: { fontFamily: theme.font.body, fontSize: 14, color: theme.textMuted },
 });

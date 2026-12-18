@@ -354,13 +354,13 @@ describe('telas de evolução (critério 15)', () => {
     const chart = await screen.findByRole('img');
     expect(chart.getAttribute('aria-label')).toBe('Gráfico de peso: 3 registros, de 01/01/2027 a 15/01/2027');
     expect(chart.querySelectorAll('circle')).toHaveLength(3);
-    expect(screen.getByText('-1,5 kg desde o primeiro registro')).toBeTruthy();
-    expect(screen.getByText('-0,8 kg desde o último registro')).toBeTruthy();
+    expect(screen.getByLabelText('-1,5 kg desde o primeiro registro')).toBeTruthy();
+    expect(screen.getByLabelText('-0,8 kg desde o último registro')).toBeTruthy();
     expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['15/01/2027: 78,1 kg', '08/01/2027: 78,9 kg', '01/01/2027: 79,6 kg']);
     expectTouchTargets();
     fireEvent.click(screen.getByRole('radio', { name: t.metrics.waistCm }));
     expect((await screen.findByRole('img')).getAttribute('aria-label')).toBe('Gráfico de cintura: 2 registros, de 08/01/2027 a 15/01/2027');
-    expect(screen.getByText('-1,0 cm desde o primeiro registro')).toBeTruthy();
+    expect(screen.getByLabelText('-1,0 cm desde o primeiro registro')).toBeTruthy();
     fireEvent.click(screen.getByRole('radio', { name: t.metrics.thighCm }));
     expect(await screen.findByText(t.emptyChart)).toBeTruthy();
     expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['15/01/2027: 55,0 cm']);

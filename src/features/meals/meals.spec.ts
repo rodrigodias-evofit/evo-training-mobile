@@ -321,7 +321,7 @@ describe('telas de refeições', () => {
     render(day());
     expect(screen.getByText(messages.state.loading)).toBeTruthy();
     expect(await screen.findByText(t.empty)).toBeTruthy();
-    expect(screen.getByTestId('meal-day-totals').textContent).toBe(t.summary('0', '0', '0', '0'));
+    expect(screen.getByTestId('meal-day-totals').getAttribute('aria-label')).toBe(t.summary('0', '0', '0', '0'));
     expectTouchTargets();
   });
 
@@ -333,7 +333,9 @@ describe('telas de refeições', () => {
     });
     render(day());
     expect(await screen.findByText(t.withoutValue(1))).toBeTruthy();
-    expect(screen.getByTestId('meal-day-totals').textContent).toBe(t.summary('300', '30', '50,5', '10'));
+    const card = screen.getByTestId('meal-day-totals');
+    expect(card.getAttribute('aria-label')).toBe(t.summary('300', '30', '50,5', '10'));
+    expect([...card.children].map((col) => col.textContent)).toEqual(['300kcal', '30Proteína (g)', '50,5Carboidrato (g)', '10Gordura (g)']);
     expect(screen.queryByText(/refeicao-sentinela-3/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: t.previousDay }));
     expect(await screen.findByText(/refeicao-sentinela-3/)).toBeTruthy();
@@ -521,7 +523,7 @@ describe('telas de refeições', () => {
 
   it('cartão de resumo isolado', () => {
     render(createElement(DaySummary, { meals: [{ ...meal(1, { kcal: 100, proteinG: 1, carbsG: 2, fatG: 3 }), id: 'a', rev: 1 }] }));
-    expect(screen.getByTestId('meal-day-totals').textContent).toBe(t.summary('100', '1', '2', '3'));
+    expect(screen.getByTestId('meal-day-totals').getAttribute('aria-label')).toBe(t.summary('100', '1', '2', '3'));
   });
 });
 

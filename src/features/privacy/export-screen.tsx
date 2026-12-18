@@ -1,3 +1,4 @@
+import { GlassCard } from '@/components/ginga';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Button } from '@/components/button';
@@ -113,7 +114,7 @@ export function ExportScreen({ api, store, online, baseUrl, openUrl, onConsent }
     const view = viewOf(item.status);
     const when = [formatDate(item.createdAt), formatTime(item.createdAt)] as const;
     return (
-      <View role="listitem" key={item.id} style={styles.item}>
+      <GlassCard role="listitem" key={item.id} style={styles.item}>
         <Text style={styles.status}>{t.export.statusLine(t.export.status[view])}</Text>
         <Text style={styles.detail}>{t.export.requestedAt(...when)}</Text>
         {view === 'ready' && item.expiresAt ? <Text style={styles.detail}>{t.export.availableUntil(formatDate(item.expiresAt), formatTime(item.expiresAt))}</Text> : null}
@@ -141,7 +142,7 @@ export function ExportScreen({ api, store, online, baseUrl, openUrl, onConsent }
             <Button variant="link" label={t.export.cancel} disabled={sending} onPress={close} />
           </View>
         ) : null}
-      </View>
+      </GlassCard>
     );
   };
 
@@ -162,9 +163,9 @@ export function ExportScreen({ api, store, online, baseUrl, openUrl, onConsent }
 }
 
 const styles = StyleSheet.create({
-  item: { gap: 4, paddingVertical: 12, borderBottomWidth: 1, borderColor: theme.border },
+  item: { gap: 4, marginBottom: 10 },
   ask: { gap: 8, paddingTop: 8 },
-  status: { fontSize: 16, fontWeight: '600', color: theme.text },
-  text: { fontSize: 16, lineHeight: 24, color: theme.text },
-  detail: { fontSize: 14, color: theme.textMuted },
+  status: { fontSize: 15, fontFamily: theme.font.semi, color: theme.text },
+  text: { fontFamily: theme.font.body, fontSize: 15, lineHeight: 22, color: theme.text },
+  detail: { fontFamily: theme.font.body, fontSize: 14, color: theme.textMuted },
 });

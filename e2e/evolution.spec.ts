@@ -102,15 +102,15 @@ test('critério 13 e 15: aparelho novo lê a rota 92; gráfico com rótulo, dife
   const chart = shown(page, page.getByRole('img', { name: `Gráfico de peso: 3 registros, de ${ddmm(-14)} a ${ddmm(0)}` }));
   await expect(chart).toBeVisible({ timeout: 30_000 });
   await expect(chart.locator('circle')).toHaveCount(3);
-  await expect(text(page, '-1,5 kg desde o primeiro registro')).toBeVisible();
-  await expect(text(page, '-0,8 kg desde o último registro')).toBeVisible();
+  await expect(shown(page, page.getByLabel('-1,5 kg desde o primeiro registro'))).toBeVisible();
+  await expect(shown(page, page.getByLabel('-0,8 kg desde o último registro'))).toBeVisible();
   await expect(text(page, `${ddmm(-14)}: 79,6 kg`)).toBeVisible();
   await noHorizontalScroll(page);
 
   await shown(page, page.getByRole('radio', { name: 'Coxa' })).click();
   await expect(text(page, 'Registre pelo menos duas medidas para ver o gráfico.')).toBeVisible();
   await shown(page, page.getByRole('radio', { name: 'Cintura' })).click();
-  await expect(text(page, '-1,0 cm desde o primeiro registro')).toBeVisible();
+  await expect(shown(page, page.getByLabel('-1,0 cm desde o primeiro registro'))).toBeVisible();
 
   await button(page, 'Registrar medidas').click();
   await field(page, 'Peso (kg)').fill('77,5');

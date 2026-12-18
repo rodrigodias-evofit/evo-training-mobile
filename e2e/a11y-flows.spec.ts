@@ -72,9 +72,11 @@ test.beforeEach(async ({ page, request }) => {
 
 test('fluxo 1: o aluno registra uma série do treino sem internet e vê o contador de pendentes', async ({ page, context }) => {
   await context.setOffline(true);
-  await expect(button(page, 'Começar treino')).toBeVisible();
-  await expectFlow(page, 'Hoje', ['Começar treino', 'Hoje', 'Semana', 'Treino', 'Perfil', 'Refeições', 'Evolução']);
-  await button(page, 'Começar treino').click();
+  await expect(button(page, 'Iniciar treino')).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Hoje' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '0');
+  await expectFlow(page, 'Hoje', ['Iniciar treino', 'Hoje', 'Semana', 'Treino', 'Perfil', 'Refeições', 'Evolução']);
+  await button(page, 'Iniciar treino').click();
   const row = shown(page, page.locator('[aria-label="Série 1: Agachamento"]'));
   await expect(row).toBeVisible();
   await expectFlow(page, 'treino do dia', [

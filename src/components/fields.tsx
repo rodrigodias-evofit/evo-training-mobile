@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 import { messages } from '@/core/i18n/messages.pt-BR';
-import { theme, TOUCH_TARGET } from '@/core/theme';
+import { theme, TOUCH_TARGET, type } from '@/core/theme';
+import { CheckMark } from './ginga';
 import { Alert } from './page';
 
 interface FieldProps extends Omit<TextInputProps, 'style' | 'accessibilityLabel' | 'accessibilityHint'> {
@@ -15,16 +16,20 @@ interface FieldProps extends Omit<TextInputProps, 'style' | 'accessibilityLabel'
  * quem digita confere o que escreveu antes de enviar. A senha volta a ficar oculta quando a tela é aberta de novo.
  */
 export function Field({ label, help, error = null, secureTextEntry, ...input }: FieldProps) {
+  const [focused, setFocused] = useState(false);
   const [shown, setShown] = useState(false);
   const field = (
     <TextInput
       autoCapitalize="none"
       autoCorrect={false}
       {...input}
+      placeholderTextColor={theme.textMuted}
+      onFocus={(event) => { setFocused(true); input.onFocus?.(event); }}
+      onBlur={(event) => { setFocused(false); input.onBlur?.(event); }}
       secureTextEntry={secureTextEntry ? !shown : undefined}
       accessibilityLabel={label}
       accessibilityHint={error ?? help}
-      style={[styles.input, secureTextEntry && styles.grow, input.multiline && styles.multiline, error ? styles.inputError : null]}
+      style={[styles.input, focused && styles.focused, secureTextEntry && styles.grow, input.multiline && styles.multiline, error ? styles.inputError : null]}
     />
   );
   const word = shown ? messages.field.hide : messages.field.show;
@@ -60,7 +65,7 @@ interface CheckboxProps {
 export function Checkbox({ label, text, checked, onToggle }: CheckboxProps) {
   return (
     <Pressable role="checkbox" aria-checked={checked} accessibilityLabel={label} onPress={onToggle} style={styles.option}>
-      <View style={[styles.box, checked && styles.boxOn]}>{checked ? <Text style={styles.mark}>✓</Text> : null}</View>
+      <CheckMark checked={checked} />
       <Text style={styles.optionText}>{text}</Text>
     </Pressable>
   );
@@ -96,9 +101,8 @@ export function Choice<T extends string>({ label, options, value, error, onChang
         {options.map((option) => {
           const on = option.value === value;
           return (
-            <Pressable key={option.value} role="radio" aria-checked={on} accessibilityLabel={option.label} onPress={() => onChange(option.value)} style={styles.option}>
-              <View style={[styles.box, styles.round]}>{on ? <View style={styles.dot} /> : null}</View>
-              <Text style={styles.optionText}>{option.label}</Text>
+            <Pressable key={option.value} role="radio" aria-checked={on} accessibilityLabel={option.label} onPress={() => onChange(option.value)} style={[styles.pill, on && styles.pillOn]}>
+              <Text style={[styles.choice, on && styles.selected]}>{option.label}</Text>
             </Pressable>
           );
         })}
@@ -110,32 +114,32 @@ export function Choice<T extends string>({ label, options, value, error, onChang
 
 const styles = StyleSheet.create({
   field: { gap: 4 },
-  label: { fontSize: 14, color: theme.text },
+  label: type.label,
   input: {
-    minHeight: TOUCH_TARGET, paddingHorizontal: 12, borderWidth: 1, borderColor: theme.border, borderRadius: 4,
-    fontSize: 16, color: theme.text,
+    minHeight: 48, paddingHorizontal: 12, borderWidth: theme.borderWidth, borderColor: theme.line, borderRadius: theme.radius.sm,
+    backgroundColor: theme.surface, fontFamily: theme.font.body, fontSize: 15, color: theme.text,
   },
+  focused: { borderColor: theme.accent, outlineColor: theme.accent, outlineWidth: 2, outlineOffset: 2 },
   multiline: { minHeight: 96, paddingVertical: 12, textAlignVertical: 'top' },
   row: { flexDirection: 'row', gap: 8 },
   grow: { flex: 1, minWidth: 0 },
   reveal: {
-    minHeight: TOUCH_TARGET, minWidth: TOUCH_TARGET, paddingHorizontal: 12, borderWidth: 1, borderColor: theme.border, borderRadius: 4,
+    minHeight: TOUCH_TARGET, minWidth: TOUCH_TARGET, paddingHorizontal: 12, borderWidth: theme.borderWidth, borderColor: theme.text, borderRadius: theme.radius.sm, backgroundColor: theme.surface,
     alignItems: 'center', justifyContent: 'center',
   },
-  revealText: { fontSize: 16, color: theme.text },
+  revealText: type.name,
   inputError: { borderColor: theme.danger, borderWidth: 2 },
-  help: { fontSize: 14, color: theme.textMuted },
-  options: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 16 },
+  help: type.detail,
+  options: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   option: { minHeight: TOUCH_TARGET, minWidth: TOUCH_TARGET, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 12 },
-  optionText: { flexShrink: 1, fontSize: 16, color: theme.text },
-  box: {
-    width: 24, height: 24, borderWidth: 2, borderColor: theme.border, borderRadius: 4,
-    alignItems: 'center', justifyContent: 'center',
+  optionText: { ...type.body, flexShrink: 1 },
+  pill: {
+    minHeight: TOUCH_TARGET, minWidth: TOUCH_TARGET, maxWidth: '100%', justifyContent: 'center', alignItems: 'center',
+    borderRadius: theme.radius.pill, borderColor: theme.line, borderWidth: theme.borderWidth, backgroundColor: theme.surface, paddingHorizontal: 14,
   },
-  boxOn: { backgroundColor: theme.accent },
-  mark: { fontSize: 16, lineHeight: 20, fontWeight: '700', color: theme.accentFg },
-  round: { borderRadius: 12 },
-  dot: { width: 12, height: 12, borderRadius: 6, backgroundColor: theme.accent },
+  pillOn: { backgroundColor: theme.text, borderColor: theme.text },
+  choice: { fontFamily: theme.font.medium, fontSize: 14, color: theme.textMuted },
+  selected: { fontFamily: theme.font.bold, color: theme.surface },
   track: { width: 48, height: 28, padding: 2, borderWidth: 2, borderColor: theme.border, borderRadius: 14, justifyContent: 'center' },
   trackOn: { backgroundColor: theme.accent },
   thumb: { width: 20, height: 20, borderRadius: 10, backgroundColor: theme.border },

@@ -1,8 +1,9 @@
+import { DayCard, GlassCard, SectionLabel } from '@/components/ginga';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Paragraph } from '@/components/page';
 import { formatDate, formatDistance, formatDuration } from '@/core/i18n/format';
 import { messages } from '@/core/i18n/messages.pt-BR';
-import { theme, TOUCH_TARGET } from '@/core/theme';
+import { theme, type } from '@/core/theme';
 import { formatTexts } from '@/features/training';
 import type { AthleteWod } from './wod-api';
 
@@ -18,14 +19,16 @@ export const formatName = (wod: Pick<AthleteWod, 'format' | 'formatParams'>) => 
 export function WodCard({ wod, recorded, onOpen }: { wod: AthleteWod; recorded: boolean; onOpen: () => void }) {
   const details = [formatName(wod), wod.publishedAt ? t.publishedOn(formatDate(wod.publishedAt)) : null, recorded ? t.recorded : null].filter(Boolean);
   return (
-    <Pressable role="link" accessibilityLabel={[t.open(wod.title), ...details].join('. ')} onPress={onOpen} style={styles.card}>
-      <View style={styles.cardText}>
-        <Text style={styles.title}>{wod.title}</Text>
-        <Text style={styles.detail}>{[formatName(wod), wod.publishedAt ? t.publishedOn(formatDate(wod.publishedAt)) : null].filter(Boolean).join(' · ')}</Text>
-        {recorded ? <Text style={styles.badge}>{t.recorded}</Text> : null}
-      </View>
-      <Text aria-hidden style={styles.arrow}>›</Text>
-    </Pressable>
+    <GlassCard style={styles.tile}>
+      <Pressable role="link" accessibilityLabel={[t.open(wod.title), ...details].join('. ')} onPress={onOpen} style={styles.card}>
+        <View style={styles.cardText}>
+          <Text style={styles.title}>{wod.title}</Text>
+          <Text style={styles.detail}>{[formatName(wod), wod.publishedAt ? t.publishedOn(formatDate(wod.publishedAt)) : null].filter(Boolean).join(' · ')}</Text>
+          {recorded ? <Text style={styles.badge}>{t.recorded}</Text> : null}
+        </View>
+        <Text aria-hidden style={styles.arrow}>›</Text>
+      </Pressable>
+    </GlassCard>
   );
 }
 
@@ -43,11 +46,11 @@ function MovementRow({ movement }: { movement: Movement }) {
   const how = amount(movement);
   const scaled = [movement.scaledExerciseName, movement.scaledText].filter(Boolean).join(' · ');
   return (
-    <View role="listitem" style={styles.movement}>
+    <GlassCard role="listitem">
       <Text style={styles.strong}>{how ? `${movement.exerciseName}: ${how}` : movement.exerciseName}</Text>
       {movement.rxText ? <Text style={styles.text}>{t.rx(movement.rxText)}</Text> : null}
       {scaled ? <Text style={styles.text}>{t.scaled(scaled)}</Text> : null}
-    </View>
+    </GlassCard>
   );
 }
 
@@ -62,13 +65,12 @@ export function WodContent({ wod }: { wod: AthleteWod }) {
   ].filter((text): text is string => typeof text === 'string');
   return (
     <View style={styles.content}>
-      <Text role="heading" style={styles.heading}>{wod.title}</Text>
-      <Text style={styles.strong}>{format?.name ?? wod.format}</Text>
+      <DayCard badge={format?.name ?? wod.format} title={wod.title} />
       {format?.help ? <Paragraph>{format.help}</Paragraph> : null}
       {facts.map((fact) => <Text key={fact} style={styles.text}>{fact}</Text>)}
       {wod.blocks.toSorted((a, b) => a.position - b.position).map((block, index) => (
         <View key={block.id} style={styles.block}>
-          <Text role="heading" style={styles.blockTitle}>{block.title ?? t.block(index + 1)}</Text>
+          <SectionLabel title={block.title ?? t.block(index + 1)} detail={messages.week.exercises(block.movements.length)} />
           {block.description ? <Paragraph>{block.description}</Paragraph> : null}
           <View role="list" style={styles.list}>
             {block.movements.toSorted((a, b) => a.position - b.position).map((movement) => <MovementRow key={movement.id} movement={movement} />)}
@@ -81,21 +83,16 @@ export function WodContent({ wod }: { wod: AthleteWod }) {
 }
 
 const styles = StyleSheet.create({
-  card: {
-    minHeight: TOUCH_TARGET, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12,
-    paddingVertical: 12, borderBottomWidth: 1, borderColor: theme.border,
-  },
-  cardText: { flex: 1, gap: 2 },
-  title: { fontSize: 16, fontWeight: '600', color: theme.text },
-  detail: { fontSize: 14, color: theme.textMuted },
-  badge: { fontSize: 14, fontWeight: '600', color: theme.text },
-  arrow: { fontSize: 20, color: theme.textMuted },
-  content: { gap: 8 },
-  heading: { fontSize: 24, fontWeight: '700', color: theme.text },
-  block: { gap: 6, paddingTop: 12, borderTopWidth: 1, borderColor: theme.border },
-  blockTitle: { fontSize: 16, fontWeight: '700', color: theme.text },
-  list: { gap: 8 },
-  movement: { gap: 2 },
-  strong: { fontSize: 16, fontWeight: '600', color: theme.text },
-  text: { fontSize: 16, lineHeight: 24, color: theme.text },
+  tile: { padding: 0 },
+  card: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: 16 },
+  cardText: { flex: 1, gap: 5 },
+  title: type.name,
+  detail: type.detail,
+  badge: { ...type.detail, fontFamily: theme.font.bold, color: theme.accent },
+  arrow: { fontFamily: theme.font.medium, fontSize: 24, color: theme.text },
+  content: { gap: 12 },
+  block: { gap: 10, paddingTop: 12 },
+  list: { gap: 12 },
+  strong: type.name,
+  text: type.body,
 });

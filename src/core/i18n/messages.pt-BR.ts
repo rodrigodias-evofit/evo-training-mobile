@@ -6,6 +6,7 @@ const photoLimit = 'Você chegou ao limite de fotos. Apague uma foto para enviar
 
 export const messages = {
   app: { name: 'Evo-Training' },
+  back: 'Voltar',
   field: { show: 'Mostrar', hide: 'Ocultar' },
   login: {
     title: 'Entrar',
@@ -320,6 +321,12 @@ export const messages = {
     beforeStart: 'A sua semana ainda não começou.',
     nextWorkout: 'Próximo treino',
     todayBadge: 'Hoje',
+    todayTitle: 'Treino de hoje',
+    approxMinutes: (n: number) => `~${n} min`,
+    exercises: (n: number) => count(n, 'exercício', 'exercícios'),
+    progress: (done: number, n: number) => `${done} de ${count(n, 'exercício', 'exercícios')}`,
+    completed: 'Concluído',
+    accessories: 'Acessórios',
     day: (n: number) => `Dia ${n}`,
     dayOn: (n: number, weekday: string, date: string) => `Dia ${n}: ${weekday}, ${date}`,
     dayTitle: 'Treino do dia',
@@ -373,7 +380,7 @@ export const messages = {
   },
   // Treino do dia, registro sem internet e envio em lotes (HIST-ET-019).
   training: {
-    start: 'Começar treino',
+    start: 'Iniciar treino',
     resume: 'Continuar treino',
     trainThisDay: 'Treinar este dia',
     trainThisDayLabel: (n: number) => `Treinar o dia ${n}`,
@@ -543,6 +550,7 @@ export const messages = {
     empty: 'Nenhuma refeição neste dia.',
     emptyHelp: 'Toque em "Nova refeição" para registrar.',
     summaryTitle: 'Resumo do dia',
+    nutrients: ['kcal', 'Proteína (g)', 'Carboidrato (g)', 'Gordura (g)'],
     summary: (kcal: string, protein: string, carbs: string, fat: string) => `${kcal} kcal · proteína ${protein} g · carboidrato ${carbs} g · gordura ${fat} g`,
     withoutValue: (n: number) => (n === 1 ? '1 sem valor' : `${n} sem valor`),
     summaryHelp: 'O resumo soma só as refeições confirmadas.',

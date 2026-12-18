@@ -106,6 +106,6 @@ export function MeasurementEditScreen({ measurementId, onBack, ...rest }: Omit<F
 
 const styles = StyleSheet.create({
   field: { gap: 4 },
-  help: { fontSize: 14, color: theme.textMuted },
-  diff: { fontSize: 14, color: theme.text },
+  help: { fontFamily: theme.font.body, fontSize: 14, color: theme.textMuted },
+  diff: { fontFamily: theme.font.body, fontSize: 14, color: theme.text },
 });

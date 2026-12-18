@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { messages } from '@/core/i18n/messages.pt-BR';
-import { theme } from '@/core/theme';
+import { type } from '@/core/theme';
 import { Button } from '../button';
 
 interface StateProps {
@@ -53,8 +53,8 @@ export const StateConsentNeeded = (p: { missing: string; unlocks: string; unchan
 );
 
 const styles = StyleSheet.create({
-  box: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: theme.background },
-  title: { fontSize: 18, fontWeight: '600', color: theme.text, textAlign: 'center' },
-  description: { marginTop: 8, fontSize: 14, color: theme.textMuted, textAlign: 'center' },
+  box: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
+  title: { ...type.name, fontSize: 17, textAlign: 'center' },
+  description: { marginTop: 8, ...type.detail, fontSize: 14, textAlign: 'center' },
   action: { marginTop: 16 },
 });

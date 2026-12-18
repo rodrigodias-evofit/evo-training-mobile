@@ -1,3 +1,4 @@
+import { ScreenLayout, stackOptions } from '@/components/background';
 import { Stack } from 'expo-router';
 import { api } from '@/core/api';
 import { messages } from '@/core/i18n/messages.pt-BR';
@@ -14,7 +15,7 @@ export default function AlbumLayout() {
   return (
     <AlbumProvider client={api}>
       <Stack.Screen options={{ headerShown: false }} />
-      <Stack>
+      <Stack screenOptions={stackOptions} screenLayout={ScreenLayout}>
         <Stack.Screen name="index" options={{ title: messages.album.title }} />
         <Stack.Screen name="adicionar" options={{ title: messages.album.addTitle }} />
         <Stack.Screen name="comparar" options={{ title: messages.album.compareTitle }} />

@@ -57,6 +57,6 @@ export function PainForm({ sessionId, exerciseId, onClose }: { sessionId: string
 }
 
 const styles = StyleSheet.create({
-  safety: { padding: 12, borderWidth: 2, borderColor: theme.danger, borderRadius: 4 },
-  safetyText: { fontSize: 16, lineHeight: 24, fontWeight: '600', color: theme.text },
+  safety: { padding: 12, borderWidth: 2, borderColor: theme.danger, borderRadius: theme.radius.md },
+  safetyText: { fontSize: 16, lineHeight: 24, fontFamily: theme.font.semi, color: theme.text },
 });

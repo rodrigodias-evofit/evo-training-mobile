@@ -77,18 +77,18 @@ test('a semana publicada: hoje pela API, dia completo, vídeo fora do aplicativo
   await publish(request, 'published');
   await signIn(page);
   await expect(headings(page, TODAY)).toBeVisible();
-  await expect(text(page, '5 séries de 5 repetições')).toBeVisible();
+  await expect(text(page, '5 × 5')).toBeVisible();
   await expect(text(page, '3 séries de 40 s por lado')).toBeVisible();
   await expect(text(page, /^Carga: 75% do seu 1RM\..*Você ainda não tem marca de 1RM neste exercício\./)).toBeVisible();
   await expect(text(page, 'Carga sem valor. Combine a carga com o seu treinador.')).toBeVisible();
-  await expect(text(page, 'Carga: 9,07 kg')).toBeVisible();
+  await expect(text(page, '9,07 kg')).toBeVisible();
   await expect(text(page, 'Nota do treinador: Desça devagar e suba com força.')).toBeVisible();
   await expectFits(page);
 
   // O endereço vem da consulta da API. O teste não sai para a internet.
   await context.route('https://www.youtube.com/**', (route) => route.fulfill({ contentType: 'text/html', body: 'vídeo' }));
   const opened = context.waitForEvent('page');
-  await button(page, 'Ver vídeo de Agachamento. Abre fora do aplicativo.').click();
+  await link(page, 'Ver vídeo de Agachamento. Abre fora do aplicativo.').click();
   const video = await opened;
   await video.waitForURL('https://www.youtube.com/results?search_query=agachamento%20execucao');
   await video.close();
@@ -176,11 +176,11 @@ test('sem internet, a semana já baixada continua, e o vídeo avisa', async ({ p
   await tab(page, 'Hoje');
   await expect(text(page, 'Você está sem internet. O treino continua. O vídeo precisa de internet.')).toBeVisible();
   await expect(headings(page, TODAY)).toBeVisible();
-  await expect(button(page, 'O vídeo precisa de internet: Agachamento')).toBeDisabled();
+  await expect(link(page, 'O vídeo precisa de internet: Agachamento')).toBeDisabled();
   await expectFits(page);
   await context.setOffline(false);
   await button(page, 'Tentar de novo').click();
-  await expect(button(page, 'Ver vídeo de Agachamento. Abre fora do aplicativo.')).toBeEnabled();
+  await expect(link(page, 'Ver vídeo de Agachamento. Abre fora do aplicativo.')).toBeEnabled();
 });
 
 test('outro aluno entra no mesmo aparelho e não vê a semana nem a leitura do anterior, nem por um instante', async ({ page, request }) => {

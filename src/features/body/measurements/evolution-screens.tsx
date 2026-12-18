@@ -1,3 +1,4 @@
+import { GlassCard } from '@/components/ginga';
 import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { ApiClient } from '@/api/client';
@@ -8,7 +9,7 @@ import { StateEmpty, StateError, StateForbidden, StateLoading } from '@/componen
 import { formatDay, formatDecimal } from '@/core/i18n/format';
 import { messages } from '@/core/i18n/messages.pt-BR';
 import { useSync, type SyncValue } from '@/core/sync/sync-provider';
-import { theme } from '@/core/theme';
+import { theme, type } from '@/core/theme';
 import { MeasurementChart } from './chart';
 import { MeasurementConsentGate } from './consent-gate';
 import { createMeasurementRecorder } from './measurement-recorder';
@@ -92,10 +93,10 @@ function SyncNotices({ sync, attention, onOpenPending }: { sync: SyncValue; atte
       {pending > 0 ? <View testID="measurement-pending-count"><Notice>{t.pending(pending)}</Notice></View> : null}
       {consent ? <Notice>{t.consentHeld}</Notice> : null}
       {attention.dead.length > 0 ? (
-        <View style={styles.card}>
+        <GlassCard>
           {attention.dead.some((note) => note.reason !== 'CONSENT_REQUIRED') ? <Notice>{t.attention(attention.dead.length)}</Notice> : null}
-          <LinkRow label={t.openPending} onPress={onOpenPending} />
-        </View>
+          <LinkRow inline label={t.openPending} onPress={onOpenPending} />
+        </GlassCard>
       ) : null}
     </>
   );
@@ -123,6 +124,17 @@ function useGate({ client, isAthlete, onConsent }: Pick<ScreenProps, 'client' | 
   return { sync, state, gate };
 }
 
+function Delta({ delta, metric, label }: { delta: number; metric: Metric; label: (value: string) => string }) {
+  const value = formatDelta(delta, metric);
+  const color = delta < 0 ? theme.accent : delta > 0 ? theme.blue : theme.text;
+  return (
+    <View accessible accessibilityLabel={label(value)} style={styles.delta}>
+      <Text style={[type.load, { color }]}>{value}</Text>
+      <Text style={type.detail}>{label('').trim()}</Text>
+    </View>
+  );
+}
+
 /** Aba "Evolução": seletor de medida, gráfico, diferença para o primeiro e para o último registro e a lista dos valores. */
 export function EvolutionScreen({ onAdd, onHistory, onLater, onOpenPending, ...rest }: ScreenProps & { onAdd: () => void; onHistory: () => void; onLater: () => void }) {
   const [metric, setMetric] = useState<Metric>('weightKg');
@@ -138,13 +150,13 @@ export function EvolutionScreen({ onAdd, onHistory, onLater, onOpenPending, ...r
       <SyncNotices sync={sync} attention={state.attention} onOpenPending={onOpenPending} />
       <Choice label={t.metric} options={options} value={metric} onChange={setMetric} />
       {summary ? (
-        <>
+        <GlassCard testID="measurement-summary">
           <MeasurementChart metric={metric} points={points} />
-          <View style={styles.card} testID="measurement-summary">
-            <Text style={styles.text}>{t.fromFirst(formatDelta(summary.deltaFromFirst, metric))}</Text>
-            <Text style={styles.text}>{t.fromPrevious(formatDelta(summary.deltaFromPrevious, metric))}</Text>
+          <View style={styles.changes}>
+            <Delta metric={metric} delta={summary.deltaFromFirst} label={t.fromFirst} />
+            <Delta metric={metric} delta={summary.deltaFromPrevious} label={t.fromPrevious} />
           </View>
-        </>
+        </GlassCard>
       ) : (
         <StateEmpty title={t.emptyChart} />
       )}
@@ -171,7 +183,7 @@ function HistoryRow({ m, onEdit, onRemove }: { m: LocalMeasurement; onEdit: () =
   const weight = formatValue(m.weightKg, 'weightKg');
   const values = METRICS.filter((key) => m[key] !== null).map((key) => `${t.metrics[key]} ${formatValue(m[key]!, key)}`).join(' · ');
   return (
-    <View role="listitem" style={styles.card}>
+    <GlassCard role="listitem">
       <Text role="heading" style={styles.rowTitle}>{day}</Text>
       <Text style={styles.text}>{values}</Text>
       {asking ? (
@@ -189,7 +201,7 @@ function HistoryRow({ m, onEdit, onRemove }: { m: LocalMeasurement; onEdit: () =
           <Button variant="secondary" label={t.remove} accessibilityLabel={t.removeLabel(day, weight)} onPress={() => setAsking(true)} />
         </View>
       )}
-    </View>
+    </GlassCard>
   );
 }
 
@@ -217,10 +229,11 @@ export function HistoryScreen({ onEdit, onAdd, onOpenPending, ...rest }: ScreenP
 }
 
 const styles = StyleSheet.create({
-  card: { gap: 8, padding: 12, borderWidth: 1, borderColor: theme.border, borderRadius: 4 },
+  changes: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, borderTopWidth: 1, borderColor: theme.line, paddingTop: 12 },
+  delta: { flexGrow: 1, flexBasis: 115, gap: 4 },
   box: { gap: 8 },
   list: { gap: 12 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  rowTitle: { fontSize: 16, fontWeight: '600', color: theme.text },
-  text: { fontSize: 16, lineHeight: 24, color: theme.text },
+  rowTitle: { fontSize: 15, fontFamily: theme.font.semi, color: theme.text },
+  text: { fontFamily: theme.font.body, fontSize: 15, lineHeight: 22, color: theme.text },
 });

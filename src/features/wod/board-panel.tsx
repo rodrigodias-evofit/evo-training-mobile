@@ -66,8 +66,8 @@ export function BoardPanel({ api, wodId, refreshKey, onOpenSheet }: BoardPanelPr
 
 const styles = StyleSheet.create({
   group: { gap: 4 },
-  groupTitle: { fontSize: 16, fontWeight: '600', color: theme.text },
+  groupTitle: { fontSize: 15, fontFamily: theme.font.semi, color: theme.text },
   list: { gap: 4 },
-  text: { fontSize: 16, lineHeight: 24, color: theme.text },
-  me: { fontWeight: '700' },
+  text: { fontFamily: theme.font.body, fontSize: 15, lineHeight: 22, color: theme.text },
+  me: { fontFamily: theme.font.bold },
 });

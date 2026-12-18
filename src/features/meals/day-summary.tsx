@@ -1,13 +1,14 @@
+import { GlassCard, SectionLabel } from '@/components/ginga';
 import { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { ApiClient } from '@/api/client';
 import { Button } from '@/components/button';
 import { LinkRow, Notice, Page, Section } from '@/components/page';
-import { StateEmpty, StateError, StateForbidden, StateLoading } from '@/components/states';
+import { StateError, StateForbidden, StateLoading } from '@/components/states';
 import { formatDay, formatNumber, formatWeekday } from '@/core/i18n/format';
 import { messages } from '@/core/i18n/messages.pt-BR';
 import { useSync, type SyncValue } from '@/core/sync/sync-provider';
-import { theme } from '@/core/theme';
+import { theme, type, TOUCH_TARGET } from '@/core/theme';
 import { MealConsentGate } from './consent-gate';
 import {
   dayOf, fetchServerMeals, mealAttention, mealsAllowed, mealsOfDay, mergeServerMeals, readMeals, shiftDay, timeOf, timezoneOf, totalsOf,
@@ -21,14 +22,32 @@ export const SERVER_DAYS = 30;
 /** Cartão de resumo do dia: soma só as confirmadas e conta as sem valor. */
 export function DaySummary({ meals }: { meals: LocalMeal[] }) {
   const totals = totalsOf(meals);
-  const g = (n: number) => formatNumber(n);
+  const values = [
+    String(totals.kcal), formatNumber(totals.proteinG), formatNumber(totals.carbsG), formatNumber(totals.fatG),
+  ] as const;
   return (
-    <View style={styles.card} accessibilityLabel={t.summaryTitle}>
-      <Text role="heading" style={styles.cardTitle}>{t.summaryTitle}</Text>
-      <Text testID="meal-day-totals" style={styles.text}>{t.summary(String(totals.kcal), g(totals.proteinG), g(totals.carbsG), g(totals.fatG))}</Text>
-      {totals.withoutValueCount > 0 ? <Text style={styles.text}>{t.withoutValue(totals.withoutValueCount)}</Text> : null}
-      <Text style={styles.help}>{t.summaryHelp}</Text>
-    </View>
+    <GlassCard>
+      <SectionLabel title={t.summaryTitle} />
+      <View accessible testID="meal-day-totals" accessibilityLabel={t.summary(...values)} style={styles.macros}>
+        {values.map((value, i) => (
+          <View key={t.nutrients[i]} style={styles.metric}>
+            <Text style={i === 0 ? styles.energy : styles.number}>{value}</Text>
+            <Text style={styles.unit}>{t.nutrients[i]}</Text>
+          </View>
+        ))}
+      </View>
+      {totals.withoutValueCount > 0 ? <Text style={type.body}>{t.withoutValue(totals.withoutValueCount)}</Text> : null}
+      <Text style={type.small}>{t.summaryHelp}</Text>
+    </GlassCard>
+  );
+}
+
+function DayStep({ label, onPress, disabled = false }: { label: string; onPress: () => void; disabled?: boolean }) {
+  return (
+    <Pressable role="button" accessibilityLabel={label} aria-disabled={disabled} disabled={disabled} onPress={onPress}
+      style={({ pressed }) => [styles.segment, pressed && styles.pressed]}>
+      <Text style={[styles.step, disabled && styles.disabled]}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -122,20 +141,26 @@ export function MealsDay({ client, isAthlete, onAdd, onOpen, onConsent, onLater,
       {pending > 0 ? <View testID="meal-pending-count"><Notice>{t.pending(pending)}</Notice></View> : null}
       {attention.consentHeld > 0 ? <Notice>{t.consentHeld}</Notice> : null}
       {attention.dead.length > 0 ? (
-        <View style={styles.card}>
+        <GlassCard>
           <Notice>{attention.dead.some((note) => note.reason === 'CONSENT_REQUIRED') ? t.consentHeld : t.attention(attention.dead.length)}</Notice>
-          <LinkRow label={t.openPending} onPress={onOpenPending} />
-        </View>
+          <LinkRow inline label={t.openPending} onPress={onOpenPending} />
+        </GlassCard>
       ) : null}
       <View style={styles.days}>
-        <Button variant="secondary" label={t.previousDay} onPress={() => setDay(shiftDay(day, -1))} />
-        <Text role="heading" style={styles.day} testID="meal-day">{day === today ? t.today : t.dayLabel(formatDay(day), formatWeekday(day))}</Text>
-        <Button variant="secondary" label={t.nextDay} disabled={day >= today} onPress={() => setDay(shiftDay(day, 1))} />
+        <DayStep label={t.previousDay} onPress={() => setDay(shiftDay(day, -1))} />
+        <View style={[styles.segment, styles.current]}>
+          <Text role="heading" style={styles.day} testID="meal-day">{day === today ? t.today : t.dayLabel(formatDay(day), formatWeekday(day))}</Text>
+        </View>
+        <DayStep label={t.nextDay} disabled={day >= today} onPress={() => setDay(shiftDay(day, 1))} />
       </View>
       <DaySummary meals={meals} />
       <Button label={t.add} onPress={onAdd} />
       {meals.length === 0 ? (
-        <StateEmpty title={t.empty} description={t.emptyHelp} />
+        <View role="status" style={styles.empty}>
+          <View aria-hidden style={styles.plate}><View style={styles.rim} /></View>
+          <Text style={styles.message}>{t.empty}</Text>
+          <Text style={styles.message}>{t.emptyHelp}</Text>
+        </View>
       ) : (
         <Section title={t.title}>
           <View role="list">
@@ -157,10 +182,23 @@ export function MealsDay({ client, isAthlete, onAdd, onOpen, onConsent, onLater,
 }
 
 const styles = StyleSheet.create({
-  card: { gap: 4, padding: 12, borderWidth: 1, borderColor: theme.border, borderRadius: 4 },
-  cardTitle: { fontSize: 18, fontWeight: '600', color: theme.text },
-  text: { fontSize: 16, lineHeight: 24, color: theme.text },
-  help: { fontSize: 14, color: theme.textMuted },
-  days: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' },
-  day: { flexShrink: 1, fontSize: 16, fontWeight: '600', color: theme.text, textAlign: 'center' },
+  days: {
+    flexDirection: 'row', alignItems: 'stretch', borderRadius: theme.radius.pill, padding: 4,
+    borderWidth: theme.borderWidth, borderColor: theme.text, backgroundColor: theme.glass,
+  },
+  segment: { flex: 1, minHeight: TOUCH_TARGET, minWidth: TOUCH_TARGET, alignItems: 'center', justifyContent: 'center', borderRadius: theme.radius.pill, padding: 4 },
+  pressed: { backgroundColor: theme.line },
+  current: { backgroundColor: theme.text },
+  day: { ...type.small, fontFamily: theme.font.bold, color: theme.surface, textAlign: 'center' },
+  step: { ...type.small, fontFamily: theme.font.semi, color: theme.text, textAlign: 'center' },
+  disabled: { color: theme.textMuted },
+  macros: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: 12, paddingVertical: 6 },
+  metric: { flexGrow: 1, minWidth: '41%', gap: 2 },
+  number: { ...type.screen, fontSize: 23 },
+  energy: { ...type.screen, fontSize: 32 },
+  unit: { ...type.small, fontSize: 11 },
+  empty: { alignItems: 'center', gap: 4, paddingVertical: 24 },
+  message: { ...type.detail, fontSize: 14, textAlign: 'center' },
+  plate: { padding: 6, borderRadius: theme.radius.pill, borderColor: theme.textMuted, borderWidth: 2, marginBottom: 10 },
+  rim: { width: 22, height: 22, borderRadius: theme.radius.pill, borderColor: theme.textMuted, borderWidth: 2 },
 });

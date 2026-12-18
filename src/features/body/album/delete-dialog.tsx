@@ -1,8 +1,7 @@
-import { StyleSheet, View } from 'react-native';
+import { GlassCard } from '@/components/ginga';
 import { Button } from '@/components/button';
 import { Notice } from '@/components/page';
 import { messages } from '@/core/i18n/messages.pt-BR';
-import { theme } from '@/core/theme';
 
 const t = messages.album;
 
@@ -17,12 +16,10 @@ export function DeleteDialog({ count, busy = false, onConfirm, onCancel }: {
   onCancel: () => void;
 }) {
   return (
-    <View role="alert" style={styles.box}>
+    <GlassCard role="alert">
       <Notice>{t.removeQuestion(count)}</Notice>
       <Button label={t.removeConfirm} busy={busy} busyLabel={t.removing} onPress={onConfirm} />
       <Button variant="secondary" label={t.cancel} disabled={busy} onPress={onCancel} />
-    </View>
+    </GlassCard>
   );
 }
-
-const styles = StyleSheet.create({ box: { gap: 8, padding: 12, borderWidth: 1, borderColor: theme.border, borderRadius: 4 } });

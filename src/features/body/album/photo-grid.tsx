@@ -1,3 +1,4 @@
+import { CheckMark } from '@/components/ginga';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Button } from '@/components/button';
@@ -24,7 +25,7 @@ function Tile({ photo, selecting, selected, onPress }: { photo: AlbumPhoto; sele
   const name = t.angles[photo.angle] ?? photo.angle;
   return selecting ? (
     <Pressable role="checkbox" aria-checked={selected} accessibilityLabel={t.selectLabel(angleWord(photo), day)} onPress={onPress} style={[styles.tile, selected && styles.tileOn]}>
-      <View style={[styles.box, selected && styles.boxOn]}>{selected ? <Text style={styles.mark}>✓</Text> : null}</View>
+      <CheckMark checked={selected} />
       <Text style={styles.tileText}>{name}</Text>
     </Pressable>
   ) : (
@@ -161,15 +162,12 @@ const styles = StyleSheet.create({
   actions: { gap: 8 },
   groups: { gap: 16 },
   group: { gap: 8 },
-  date: { fontSize: 16, fontWeight: '600', color: theme.text },
+  date: { fontSize: 15, fontFamily: theme.font.semi, color: theme.text },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   tile: {
     minHeight: TOUCH_TARGET * 2, minWidth: 96, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    paddingHorizontal: 12, borderWidth: 1, borderColor: theme.border, borderRadius: 4, backgroundColor: theme.background,
+    paddingHorizontal: 12, borderWidth: theme.borderWidth, borderColor: theme.border, borderRadius: theme.radius.md, backgroundColor: theme.glass,
   },
   tileOn: { borderWidth: 2, borderColor: theme.accent },
-  tileText: { fontSize: 16, color: theme.text },
-  box: { width: 24, height: 24, borderWidth: 2, borderColor: theme.border, borderRadius: 4, alignItems: 'center', justifyContent: 'center' },
-  boxOn: { backgroundColor: theme.accent },
-  mark: { fontSize: 16, lineHeight: 20, fontWeight: '700', color: theme.accentFg },
+  tileText: { fontFamily: theme.font.body, fontSize: 16, color: theme.text },
 });

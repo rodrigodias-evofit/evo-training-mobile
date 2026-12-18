@@ -30,3 +30,9 @@ export function formatDuration(seconds: number): string {
 
 /** Metros como "400 m" ou "1,25 km". Distância que não cabe em duas casas de quilômetro continua em metros. */
 export const formatDistance = (meters: number) => (meters >= 1000 && meters % 10 === 0 ? `${formatNumber(meters / 1000)} km` : `${meters} m`);
+
+export function formatLongDay(iso: string) {
+  const date = new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' })
+    .format(new Date(`${iso}T00:00:00Z`));
+  return date.charAt(0).toUpperCase() + date.slice(1);
+}

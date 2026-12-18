@@ -16,7 +16,7 @@ interface SetRowProps {
   exerciseName: string;
   setNo: number;
   /** A série já salva no aparelho, quando existe. */
-  saved: SetData | null;
+  saved: Omit<SetData, 'performedAt'> | null;
   /** Última carga do exercício (sugestão). */
   suggestionKg: number | null;
   onSave: (values: { loadKg: number | null; reps: number | null; rpe: number | null; done: boolean }) => Promise<void>;
@@ -71,8 +71,8 @@ export function SetRow({ exerciseName, setNo, saved, suggestionKg, onSave }: Set
 }
 
 const styles = StyleSheet.create({
-  row: { gap: 8, paddingVertical: 8, borderTopWidth: 1, borderColor: theme.border },
-  title: { fontSize: 16, fontWeight: '600', color: theme.text },
+  row: { gap: 8, paddingVertical: 8, borderTopWidth: 1, borderColor: theme.line },
+  title: { fontSize: 15, fontFamily: theme.font.semi, color: theme.text },
   fields: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  field: { flexGrow: 1, flexBasis: 90 },
+  field: { flexGrow: 1, flexBasis: 80 },
 });

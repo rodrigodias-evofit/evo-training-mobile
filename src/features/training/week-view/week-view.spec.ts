@@ -49,16 +49,16 @@ beforeEach(async () => {
 });
 afterEach(() => vi.useRealTimers());
 
-describe.each<[string, () => ReactElement]>([['Hoje', () => todayScreen()], ['Semana', () => weekScreen()]])('os seis estados da aba "%s"', (_, makeScreen) => {
+describe.each<[string, () => ReactElement]>([['Hoje', () => todayScreen()], ['Semana', () => weekScreen()]])('os seis estados da aba "%s"', (tab, makeScreen) => {
   itHasTheSixStates({
     path: PATH, makeScreen, onConsent, offlineHelp: t.offline,
     empty: { body: NO_WEEK, text: 'Nenhuma semana publicada.' },
-    full: { body: currentWeek(), text: 'Dia 3: quarta-feira, 09/01/2030' },
+    full: { body: currentWeek(), text: tab === 'Hoje' ? 'Quarta-feira, 9 de janeiro' : 'Dia 3: quarta-feira, 09/01/2030' },
   });
 });
 
 describe('o dia de hoje', () => {
-  const badge = () => screen.queryByText('Hoje')?.parentElement ?? null;
+  const badge = () => screen.queryByText('Hoje', { selector: ':not([role=heading])' })?.parentElement ?? null;
 
   it('o selo segue a resposta da API, mesmo quando o relógio do aparelho diz outro dia', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2030-01-11T12:00:00Z') }); // no relógio, é o dia 5
@@ -160,7 +160,7 @@ describe('o que cada item mostra', () => {
     answerMarks(marks);
     render(dayScreen(3));
     await heading('Parte 1');
-    const names = screen.getAllByRole('listitem').map((element) => element.firstElementChild!.textContent);
+    const names = screen.getAllByRole('listitem').map((element) => within(element).getByText(/^(Corrida|Supino|Remada|Remo)$/).textContent);
     expect(names).toEqual(['Corrida', 'Supino', 'Remada', 'Remo']);
     for (const text of ['Aquecimento', 'Força', 'Parte 2', 'Final', 'Condicionamento', 'AMRAP 12', 'Faça o máximo de rodadas em 12 minutos.',
       'Descanse 2 minutos entre as séries.', '400 m', '15 calorias', '3 séries de 8 repetições por lado', 'Nota do treinador: Cotovelo perto do corpo.']) {
@@ -207,18 +207,18 @@ describe('o que cada item mostra', () => {
     expect(await screen.findByText(t.noWorkout)).toBeTruthy();
   });
 
-  it('o vídeo abre fora do aplicativo com a consulta da API; sem consulta não há botão', async () => {
+  it('o vídeo abre fora do aplicativo com a consulta da API; sem consulta não há link', async () => {
     const open = vi.spyOn(window, 'open').mockReturnValue(null);
     answer(full);
     answerMarks(marks);
     render(dayScreen(3));
-    press(await screen.findByRole('button', { name: 'Ver vídeo de Remada. Abre fora do aplicativo.' }));
+    press(await screen.findByRole('link', { name: 'Ver vídeo de Remada. Abre fora do aplicativo.' }));
     expect(open).toHaveBeenCalledWith('https://www.youtube.com/results?search_query=agachamento%20execucao', '_blank', 'noopener');
-    expect(screen.queryByRole('button', { name: /Supino/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Supino/ })).toBeNull();
     open.mockImplementation(() => {
       throw new Error('bloqueado');
     });
-    press(button('Ver vídeo de Remo. Abre fora do aplicativo.'));
+    press(screen.getByRole('link', { name: 'Ver vídeo de Remo. Abre fora do aplicativo.' }));
     await waitFor(() => expect(alerts()).toEqual([t.videoFailed]));
   });
 });
@@ -327,13 +327,13 @@ describe('a semana já baixada', () => {
     expect(await heading('Dia 3: quarta-feira, 09/01/2030')).toBeTruthy();
     expect(screen.getByText('Você está sem internet. O treino continua. O vídeo precisa de internet.')).toBeTruthy();
     expect(screen.getByText(/leitura feita em 09\/01\/2030/)).toBeTruthy();
-    expect(isOff(button('O vídeo precisa de internet: Agachamento'))).toBe(true);
+    expect(isOff(screen.getByRole('link', { name: 'O vídeo precisa de internet: Agachamento' }))).toBe(true);
 
     answer(currentWeek({ todayDayIndex: 5, today: '2030-01-11' }));
     press(button(messages.state.retry));
     expect(await heading('Dia 5: sexta-feira, 11/01/2030')).toBeTruthy();
     expect(screen.queryByText(/leitura feita em/)).toBeNull();
-    expect(isOff(button('Ver vídeo de Agachamento. Abre fora do aplicativo.'))).toBe(false);
+    expect(isOff(screen.getByRole('link', { name: 'Ver vídeo de Agachamento. Abre fora do aplicativo.' }))).toBe(false);
   });
 
   it('a internet cai com a tela aberta: a semana fica e a tela avisa', async () => {
@@ -343,7 +343,7 @@ describe('a semana já baixada', () => {
     server.use(http.get(API + PATH, () => refused(500, 'INTERNAL')));
     await backToApp();
     expect(await screen.findByText('Não foi possível atualizar a semana.')).toBeTruthy();
-    expect(screen.getByText('Dia 3: quarta-feira, 09/01/2030')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Dia 3: quarta-feira, 09/01/2030' })).toBeTruthy();
   });
 
   it('com a rede lenta, a cópia aparece antes da resposta, e a resposta a troca', async () => {
@@ -357,7 +357,7 @@ describe('a semana já baixada', () => {
     await act(() => vi.advanceTimersByTimeAsync(WAIT_WITH_COPY_MS - 1));
     expect(screen.getByText(messages.state.loading)).toBeTruthy();
     await act(() => vi.advanceTimersByTimeAsync(50));
-    expect(screen.getByText('Dia 3: quarta-feira, 09/01/2030')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Dia 3: quarta-feira, 09/01/2030' })).toBeTruthy();
     expect(screen.getByText('Atualizando a semana…')).toBeTruthy();
     vi.useRealTimers();
     release(HttpResponse.json(currentWeek({ todayDayIndex: 5, today: '2030-01-11' })));

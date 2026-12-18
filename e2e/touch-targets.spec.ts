@@ -97,8 +97,8 @@ test('critério 11: telas principais do aplicativo a 360 px, sem rolagem lateral
   await button(page, 'Entrar').click();
   await pack;
 
-  await check(button(page, 'Começar treino'));
-  await button(page, 'Começar treino').click();
+  await check(button(page, 'Iniciar treino'));
+  await button(page, 'Iniciar treino').click();
   await check(shown(page, page.locator('[aria-label="Série 1: Agachamento"]')));
 
   await page.getByRole('tab', { name: 'Semana' }).click();
