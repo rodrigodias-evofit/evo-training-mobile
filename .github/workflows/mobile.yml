@@ -33,4 +33,4 @@ jobs:
           EXPO_PUBLIC_API_BASE_URL: http://127.0.0.1:4316
       - run: yarn playwright install --with-deps chromium
       - run: yarn e2e
-      - run: yarn npm audit --severity critical
+      - run: yarn npm audit --severity high
