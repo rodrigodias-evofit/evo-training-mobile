@@ -54,6 +54,16 @@ describe('tela de login', () => {
     for (const element of [email(), password(), ...screen.getAllByRole('button')]) expect(minHeight(element)).toBeGreaterThanOrEqual(44);
   });
 
+  it('o botão Mostrar deixa ver a senha digitada e o Ocultar esconde de novo', () => {
+    fireEvent.change(password(), { target: { value: 'senha-de-teste-10' } });
+    expect(password().type).toBe('password');
+    fireEvent.click(screen.getByRole('button', { name: 'Mostrar: Senha' }));
+    expect(password().type).toBe('text');
+    expect(password().value).toBe('senha-de-teste-10');
+    fireEvent.click(screen.getByRole('button', { name: 'Ocultar: Senha' }));
+    expect(password().type).toBe('password');
+  });
+
   it('login correto envia client=mobile, guarda o token no vault e só então abre a sessão', async () => {
     let body: unknown;
     server.use(http.post(`${API}/v1/auth/login`, async ({ request }) => {

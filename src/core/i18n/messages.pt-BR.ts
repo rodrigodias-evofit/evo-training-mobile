@@ -6,6 +6,7 @@ const photoLimit = 'Você chegou ao limite de fotos. Apague uma foto para enviar
 
 export const messages = {
   app: { name: 'Evo-Training' },
+  field: { show: 'Mostrar', hide: 'Ocultar' },
   login: {
     title: 'Entrar',
     email: 'E-mail',

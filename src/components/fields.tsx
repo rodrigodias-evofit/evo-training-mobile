@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { messages } from '@/core/i18n/messages.pt-BR';
 import { theme, TOUCH_TARGET } from '@/core/theme';
 import { Alert } from './page';
 
@@ -8,18 +10,35 @@ interface FieldProps extends Omit<TextInputProps, 'style' | 'accessibilityLabel'
   error?: string | null;
 }
 
-export function Field({ label, help, error = null, ...input }: FieldProps) {
+/**
+ * Campo com rótulo, ajuda e erro. Campo de senha (`secureTextEntry`) ganha o botão "Mostrar" ao lado:
+ * quem digita confere o que escreveu antes de enviar. A senha volta a ficar oculta quando a tela é aberta de novo.
+ */
+export function Field({ label, help, error = null, secureTextEntry, ...input }: FieldProps) {
+  const [shown, setShown] = useState(false);
+  const field = (
+    <TextInput
+      autoCapitalize="none"
+      autoCorrect={false}
+      {...input}
+      secureTextEntry={secureTextEntry ? !shown : undefined}
+      accessibilityLabel={label}
+      accessibilityHint={error ?? help}
+      style={[styles.input, secureTextEntry && styles.grow, input.multiline && styles.multiline, error ? styles.inputError : null]}
+    />
+  );
+  const word = shown ? messages.field.hide : messages.field.show;
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
-      <TextInput
-        autoCapitalize="none"
-        autoCorrect={false}
-        {...input}
-        accessibilityLabel={label}
-        accessibilityHint={error ?? help}
-        style={[styles.input, input.multiline && styles.multiline, error ? styles.inputError : null]}
-      />
+      {secureTextEntry ? (
+        <View style={styles.row}>
+          {field}
+          <Pressable role="button" accessibilityLabel={`${word}: ${label}`} onPress={() => setShown((on) => !on)} style={styles.reveal}>
+            <Text style={styles.revealText}>{word}</Text>
+          </Pressable>
+        </View>
+      ) : field}
       {help ? <Text style={styles.help}>{help}</Text> : null}
       <Alert>{error}</Alert>
     </View>
@@ -97,6 +116,13 @@ const styles = StyleSheet.create({
     fontSize: 16, color: theme.text,
   },
   multiline: { minHeight: 96, paddingVertical: 12, textAlignVertical: 'top' },
+  row: { flexDirection: 'row', gap: 8 },
+  grow: { flex: 1, minWidth: 0 },
+  reveal: {
+    minHeight: TOUCH_TARGET, minWidth: TOUCH_TARGET, paddingHorizontal: 12, borderWidth: 1, borderColor: theme.border, borderRadius: 4,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  revealText: { fontSize: 16, color: theme.text },
   inputError: { borderColor: theme.danger, borderWidth: 2 },
   help: { fontSize: 14, color: theme.textMuted },
   options: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 16 },
