@@ -47,7 +47,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Entrar com e-mail e senha */
+        /**
+         * Entrar com e-mail e senha
+         * @description A sessão de `client: web` vence em 30 dias; a de `client: mobile`, em 180 dias. As duas caem antes com 30 dias sem uso. O prazo não se renova: vencida, a sessão responde 401 AUTH_REQUIRED e a pessoa entra de novo.
+         */
         post: operations["login"];
         delete?: never;
         options?: never;
@@ -239,7 +242,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Aceitar o convite: cria o usuário e abre a sessão */
+        /**
+         * Aceitar o convite: cria o usuário e abre a sessão
+         * @description A sessão aberta segue o prazo do login: 30 dias para `client: web` e 180 dias para `client: mobile`.
+         */
         post: operations["acceptInvite"];
         delete?: never;
         options?: never;
@@ -4390,7 +4396,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            /** @description PASSWORD_INVALID (senha atual errada) ou PASSWORD_WEAK (nova senha fora de 10 a 128 caracteres) */
+            /** @description PASSWORD_INVALID (senha atual errada) ou PASSWORD_WEAK (nova senha fora de 10 a 128 caracteres ou senha comum) */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -4791,7 +4797,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            /** @description PASSWORD_WEAK (nova senha fora de 10 a 128 caracteres) */
+            /** @description PASSWORD_WEAK (nova senha fora de 10 a 128 caracteres ou senha comum) */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -4933,7 +4939,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            /** @description AGE_UNDER_18 (aluno menor de 18 anos), PASSWORD_WEAK (senha fora de 10 a 128 caracteres) ou VALIDATION_FAILED (documentos vigentes não aceitos ou aluno sem birthDate) */
+            /** @description AGE_UNDER_18 (aluno menor de 18 anos), PASSWORD_WEAK (senha fora de 10 a 128 caracteres ou senha comum) ou VALIDATION_FAILED (documentos vigentes não aceitos ou aluno sem birthDate) */
             422: {
                 headers: {
                     [name: string]: unknown;

@@ -90,6 +90,7 @@
       "post": {
         "operationId": "login",
         "summary": "Entrar com e-mail e senha",
+        "description": "A sessão de `client: web` vence em 30 dias; a de `client: mobile`, em 180 dias. As duas caem antes com 30 dias sem uso. O prazo não se renova: vencida, a sessão responde 401 AUTH_REQUIRED e a pessoa entra de novo.",
         "security": [],
         "requestBody": {
           "required": true,
@@ -180,6 +181,11 @@
             "bearerAuth": []
           }
         ],
+        "x-roles": [
+          "admin",
+          "coach",
+          "athlete"
+        ],
         "responses": {
           "204": {
             "description": "sem corpo"
@@ -233,6 +239,11 @@
           {
             "bearerAuth": []
           }
+        ],
+        "x-roles": [
+          "admin",
+          "coach",
+          "athlete"
         ],
         "responses": {
           "200": {
@@ -293,6 +304,11 @@
           {
             "bearerAuth": []
           }
+        ],
+        "x-roles": [
+          "admin",
+          "coach",
+          "athlete"
         ],
         "requestBody": {
           "required": true,
@@ -395,6 +411,11 @@
             "bearerAuth": []
           }
         ],
+        "x-roles": [
+          "admin",
+          "coach",
+          "athlete"
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -430,7 +451,7 @@
             }
           },
           "422": {
-            "description": "PASSWORD_INVALID (senha atual errada) ou PASSWORD_WEAK (nova senha fora de 10 a 128 caracteres)",
+            "description": "PASSWORD_INVALID (senha atual errada) ou PASSWORD_WEAK (nova senha fora de 10 a 128 caracteres ou senha comum)",
             "content": {
               "application/json": {
                 "schema": {
@@ -478,6 +499,11 @@
           {
             "bearerAuth": []
           }
+        ],
+        "x-roles": [
+          "admin",
+          "coach",
+          "athlete"
         ],
         "responses": {
           "200": {
@@ -541,6 +567,11 @@
             "bearerAuth": []
           }
         ],
+        "x-roles": [
+          "admin",
+          "coach",
+          "athlete"
+        ],
         "responses": {
           "204": {
             "description": "sem corpo"
@@ -594,6 +625,11 @@
           {
             "bearerAuth": []
           }
+        ],
+        "x-roles": [
+          "admin",
+          "coach",
+          "athlete"
         ],
         "parameters": [
           {
@@ -680,6 +716,11 @@
             "bearerAuth": []
           }
         ],
+        "x-roles": [
+          "admin",
+          "coach",
+          "athlete"
+        ],
         "responses": {
           "200": {
             "description": "ok",
@@ -740,6 +781,11 @@
           {
             "bearerAuth": []
           }
+        ],
+        "x-roles": [
+          "admin",
+          "coach",
+          "athlete"
         ],
         "requestBody": {
           "required": true,
@@ -916,7 +962,7 @@
             }
           },
           "422": {
-            "description": "PASSWORD_WEAK (nova senha fora de 10 a 128 caracteres)",
+            "description": "PASSWORD_WEAK (nova senha fora de 10 a 128 caracteres ou senha comum)",
             "content": {
               "application/json": {
                 "schema": {
@@ -1037,6 +1083,7 @@
       "post": {
         "operationId": "acceptInvite",
         "summary": "Aceitar o convite: cria o usuário e abre a sessão",
+        "description": "A sessão aberta segue o prazo do login: 30 dias para `client: web` e 180 dias para `client: mobile`.",
         "security": [],
         "requestBody": {
           "required": true,
@@ -1090,7 +1137,7 @@
             }
           },
           "422": {
-            "description": "AGE_UNDER_18 (aluno menor de 18 anos), PASSWORD_WEAK (senha fora de 10 a 128 caracteres) ou VALIDATION_FAILED (documentos vigentes não aceitos ou aluno sem birthDate)",
+            "description": "AGE_UNDER_18 (aluno menor de 18 anos), PASSWORD_WEAK (senha fora de 10 a 128 caracteres ou senha comum) ou VALIDATION_FAILED (documentos vigentes não aceitos ou aluno sem birthDate)",
             "content": {
               "application/json": {
                 "schema": {
@@ -1138,6 +1185,11 @@
           {
             "bearerAuth": []
           }
+        ],
+        "x-roles": [
+          "admin",
+          "coach",
+          "athlete"
         ],
         "responses": {
           "200": {
@@ -2357,6 +2409,11 @@
             "bearerAuth": []
           }
         ],
+        "x-roles": [
+          "admin",
+          "coach",
+          "athlete"
+        ],
         "parameters": [
           {
             "name": "athleteId",
@@ -2823,6 +2880,11 @@
           {
             "bearerAuth": []
           }
+        ],
+        "x-roles": [
+          "admin",
+          "coach",
+          "athlete"
         ],
         "parameters": [
           {
@@ -3855,6 +3917,11 @@
             "bearerAuth": []
           }
         ],
+        "x-roles": [
+          "admin",
+          "coach",
+          "athlete"
+        ],
         "responses": {
           "200": {
             "description": "ok; um texto por tipo, na ordem fixa dos tipos",
@@ -4113,6 +4180,11 @@
             "bearerAuth": []
           }
         ],
+        "x-roles": [
+          "admin",
+          "coach",
+          "athlete"
+        ],
         "responses": {
           "200": {
             "description": "ok",
@@ -4174,6 +4246,11 @@
             "bearerAuth": []
           }
         ],
+        "x-roles": [
+          "admin",
+          "coach",
+          "athlete"
+        ],
         "responses": {
           "200": {
             "description": "ok",
@@ -4234,6 +4311,11 @@
           {
             "bearerAuth": []
           }
+        ],
+        "x-roles": [
+          "admin",
+          "coach",
+          "athlete"
         ],
         "parameters": [
           {
@@ -4511,6 +4593,11 @@
           {
             "bearerAuth": []
           }
+        ],
+        "x-roles": [
+          "admin",
+          "coach",
+          "athlete"
         ],
         "parameters": [
           {
