@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -99,9 +99,13 @@ describe('ficha', () => {
     press(board());
     await waitFor(() => expect(isOff(board())).toBe(false));
     expect(isChecked(board())).toBe(true);
+    // L-125: o Pressable do react-native-web aplica `disabled` e `onPress` num efeito; sem esperar, o segundo toque pode cair no botão ainda ocupado.
+    await act(async () => {});
     press(board());
-    await waitFor(() => expect(isChecked(board())).toBe(false));
-    expect(sent).toEqual([{ showOnBoard: true }, { showOnBoard: false }]);
+    // A chave mostra o pedido na hora (ocupada) e só sai de ocupada quando a API responde: espera as duas coisas, como no primeiro toque.
+    await waitFor(() => expect(isOff(board())).toBe(false));
+    expect(isChecked(board())).toBe(false);
+    await waitFor(() => expect(sent).toEqual([{ showOnBoard: true }, { showOnBoard: false }]));
   });
 
   it.each([[false], [true]])('sem rede, a chave volta ao estado anterior (%s) e a tela diz o motivo', async (before) => {
