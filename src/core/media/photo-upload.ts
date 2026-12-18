@@ -4,6 +4,7 @@ import { Platform } from 'react-native';
 import type { ApiClient } from '@/api/client';
 import type { components } from '@/api/schema';
 import { read } from '@/core/api/http';
+import { deviceRemoveFile, webRemoveFile } from './cache-files';
 import { ExpoPhotoProcessor } from './expo-photo-processor';
 import { FakePhotoSource } from './fake-photo-source';
 import type { PhotoProcessor, PhotoSource, PickedPhoto, ProcessedPhoto } from './photo-source';
@@ -100,6 +101,6 @@ const webSize = async (uri: string) => (await (await fetch(uri)).blob()).size;
 /** Fonte e processador da plataforma. Na web (teste), o seletor de arquivo e o canvas. */
 export function platformPhotoDeps(web = Platform.OS === 'web'): { source: PhotoSource; processor: PhotoProcessor } {
   return web
-    ? { source: new FakePhotoSource(), processor: new ExpoPhotoProcessor(webSize) }
-    : { source: new DevicePhotoSource(), processor: new ExpoPhotoProcessor(deviceSize) };
+    ? { source: new FakePhotoSource(), processor: new ExpoPhotoProcessor(webSize, webRemoveFile) }
+    : { source: new DevicePhotoSource(), processor: new ExpoPhotoProcessor(deviceSize, deviceRemoveFile) };
 }

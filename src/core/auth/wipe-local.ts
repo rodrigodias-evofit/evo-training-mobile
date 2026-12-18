@@ -9,7 +9,7 @@ export interface WipeLocalDeps {
   store: LocalStore;
   /** Sai da conta: apaga o registro da sessão e o token e fecha o banco (`AuthService.logout`). */
   signOut: () => Promise<void>;
-  /** Apaga os arquivos que o aplicativo baixou no aparelho (por exemplo, o PDF da semana na pasta de cache). */
+  /** Apaga os arquivos que o aplicativo deixou na pasta de cache: o PDF da semana e as fotos reduzidas (`clearCachedFiles`). */
   clearFiles?: () => Promise<void>;
 }
 

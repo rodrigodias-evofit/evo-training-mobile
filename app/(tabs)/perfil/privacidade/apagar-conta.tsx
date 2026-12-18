@@ -1,25 +1,12 @@
-import { Paths } from 'expo-file-system';
 import { useCallback, useMemo } from 'react';
-import { Platform } from 'react-native';
 import { api } from '@/core/api';
 import { auth, localStore } from '@/core/auth';
 import { wipeLocal } from '@/core/auth/wipe-local';
+import { clearCachedFiles } from '@/core/media/cache-files';
 import { useSync } from '@/core/sync/sync-provider';
 import { countUnsent, createEraseFlow, EraseScreen, privacyApi } from '@/features/privacy';
 
 const privacy = privacyApi(api);
-
-/** Apaga os arquivos que o aplicativo deixou na pasta de cache do aparelho, como o PDF da semana. A web não guarda arquivo. */
-async function clearCachedFiles() {
-  if (Platform.OS === 'web') return;
-  for (const entry of Paths.cache.list()) {
-    try {
-      entry.delete();
-    } catch {
-      // Um arquivo preso não impede o resto da limpeza.
-    }
-  }
-}
 
 export default function EraseRoute() {
   const sync = useSync();

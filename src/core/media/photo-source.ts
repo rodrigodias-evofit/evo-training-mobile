@@ -21,4 +21,9 @@ export interface PhotoSource {
 export interface PhotoProcessor {
   /** Lado maior até 1600 px, JPEG com qualidade 0,82 e sem EXIF. Lança `PhotoTooLargeError` acima de 10 MB. */
   process(uri: string, width: number, height: number): Promise<ProcessedPhoto>;
+  /**
+   * Apaga um arquivo de foto que o aplicativo criou: o JPEG reduzido ou a cópia do seletor.
+   * Só apaga dentro da pasta de cache do aplicativo; a foto original da galeria nunca é tocada. Nunca lança erro.
+   */
+  discard(uri: string): Promise<void>;
 }

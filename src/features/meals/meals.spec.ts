@@ -249,7 +249,7 @@ describe('critério 17: foto reduzida no aparelho antes do envio', () => {
   });
 
   it('ExpoPhotoProcessor: redimensiona, salva JPEG 0,82 (o arquivo novo não leva EXIF) e mede o arquivo', async () => {
-    const processor = new ExpoPhotoProcessor(async () => 4321);
+    const processor = new ExpoPhotoProcessor(async () => 4321, async () => undefined);
     expect(await processor.process('file:///original.jpg', 4000, 3000)).toEqual({ uri: 'file:///reduzida.jpg', width: 1600, height: 1200, bytes: 4321 });
     expect(media.resize).toEqual([{ width: 1600, height: 1200 }]);
     expect(media.save).toEqual([{ compress: 0.82, format: 'jpeg', base64: false }]);
@@ -259,12 +259,33 @@ describe('critério 17: foto reduzida no aparelho antes do envio', () => {
   });
 
   it('acima de 10 MB: "A imagem é grande demais. O limite é 10 MB."; resultado não reduzido não sai', async () => {
-    await expect(new ExpoPhotoProcessor(async () => MAX_PHOTO_BYTES + 1).process('file:///x.jpg', 4000, 3000)).rejects.toThrow(t.photoTooLarge);
+    const removed: string[] = [];
+    const remove = async (uri: string) => void removed.push(uri);
+    await expect(new ExpoPhotoProcessor(async () => MAX_PHOTO_BYTES + 1, remove).process('file:///x.jpg', 4000, 3000)).rejects.toThrow(t.photoTooLarge);
+    // O JPEG gerado grande demais não fica no cache.
+    expect(removed).toEqual(['file:///reduzida.jpg']);
     expect(() => assertProcessed({ uri: 'x', width: 1601, height: 10, bytes: 1 })).toThrow('PHOTO_NOT_REDUCED');
-    const source: PhotoSource = { pick: async () => ({ uri: 'x', width: 10, height: 10 }) };
-    const big: PhotoProcessor = { process: async () => ({ uri: 'x', width: 10, height: 10, bytes: MAX_PHOTO_BYTES + 1 }) };
+    const source: PhotoSource = { pick: async () => ({ uri: 'file:///cache/ImagePicker/copia.jpg', width: 10, height: 10 }) };
+    const discarded: string[] = [];
+    const big: PhotoProcessor = {
+      process: async () => ({ uri: 'file:///cache/ImageManipulator/grande.jpg', width: 10, height: 10, bytes: MAX_PHOTO_BYTES + 1 }),
+      discard: async (uri) => void discarded.push(uri),
+    };
     await expect(preparePhoto({ source, processor: big }, 'library')).rejects.toBeInstanceOf(PhotoTooLargeError);
+    // Falhou: nem o resultado nem a cópia do seletor ficam no cache.
+    expect(discarded).toEqual(['file:///cache/ImageManipulator/grande.jpg', 'file:///cache/ImagePicker/copia.jpg']);
     expect(await preparePhoto({ source: { pick: async () => null }, processor: big }, 'camera')).toBeNull();
+  });
+
+  it('preparePhoto apaga a cópia do seletor logo depois da redução; o JPEG reduzido fica para o envio', async () => {
+    const discarded: string[] = [];
+    const source: PhotoSource = { pick: async () => ({ uri: 'file:///cache/ImagePicker/copia.jpg', width: 4000, height: 3000 }) };
+    const processor: PhotoProcessor = {
+      process: async () => ({ uri: 'file:///cache/ImageManipulator/reduzida.jpg', width: 1600, height: 1200, bytes: 10 }),
+      discard: async (uri) => void discarded.push(uri),
+    };
+    expect(await preparePhoto({ source, processor }, 'camera')).toMatchObject({ uri: 'file:///cache/ImageManipulator/reduzida.jpg' });
+    expect(discarded).toEqual(['file:///cache/ImagePicker/copia.jpg']);
   });
 });
 
@@ -360,7 +381,7 @@ describe('telas de refeições', () => {
     const deps = (upload: () => Promise<UploadAnswer>) => ({
       photos: { upload: vi.fn(upload), link: vi.fn(async () => ({ ok: false as const, reason: 'gone' as const })) } satisfies PhotoApi,
       source: { pick: vi.fn(async () => ({ uri: 'blob:original', width: 4000, height: 3000 })) },
-      processor: { process: vi.fn(async () => fake) },
+      processor: { process: vi.fn(async () => fake), discard: vi.fn(async (_uri: string) => undefined) },
     });
     const form = (d: ReturnType<typeof deps>, onDone = vi.fn()) =>
       provide(createElement(MealFormScreen, { meal: null, deps: d, isAthlete: true, onDone, onConsent: handlers.onConsent, now: () => NOW }));
@@ -420,6 +441,32 @@ describe('telas de refeições', () => {
       fireEvent.click(screen.getByRole('button', { name: t.photoRetry }));
       await waitFor(() => expect(onDone).toHaveBeenCalledOnce());
       expect((await rows())[0]?.data.photoId).toBe(uuid(55));
+      // Enviada e guardada: a cópia do seletor saiu na redução e o JPEG reduzido sai antes de fechar a tela.
+      expect(d.processor.discard.mock.calls.map(([uri]) => uri)).toEqual(['blob:original', fake.uri]);
+      expect(d.processor.discard.mock.invocationCallOrder[1]).toBeLessThan(onDone.mock.invocationCallOrder[0]!);
+    });
+
+    it('a foto descartada sai do cache: "Remover foto", troca de foto e saída do formulário sem salvar', async () => {
+      const d = deps(async () => ({ ok: false, reason: 'error' }));
+      const second: ProcessedPhoto = { ...fake, uri: 'file:///cache/ImageManipulator/segunda.jpg' };
+      d.processor.process.mockResolvedValueOnce(fake).mockResolvedValueOnce(second).mockResolvedValueOnce(fake);
+      const view = render(form(d));
+      await screen.findByLabelText(t.fields.description);
+      const discarded = () => d.processor.discard.mock.calls.map(([uri]) => uri).filter((uri) => uri !== 'blob:original');
+      fireEvent.click(screen.getByRole('button', { name: t.library }));
+      await screen.findByText(t.photoReady);
+      await settle();
+      fireEvent.click(screen.getByRole('button', { name: t.photoRemove }));
+      await waitFor(() => expect(discarded()).toEqual([fake.uri]));
+      expect(screen.queryByText(t.photoReady)).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: t.camera }));
+      await screen.findByText(t.photoReady);
+      await settle();
+      fireEvent.click(screen.getByRole('button', { name: t.library }));
+      await waitFor(() => expect(discarded()).toEqual([fake.uri, second.uri]));
+      view.unmount();
+      expect(discarded()).toEqual([fake.uri, second.uri, fake.uri]);
+      expect(await rows()).toEqual([]);
     });
 
     it('"Salvar sem foto" grava a refeição sem photoId', async () => {
@@ -437,6 +484,8 @@ describe('telas de refeições', () => {
       fireEvent.click(skip);
       await waitFor(() => expect(onDone).toHaveBeenCalledOnce());
       expect((await rows())[0]?.data.photoId).toBeNull();
+      // O aluno desistiu da foto: o JPEG reduzido sai do cache.
+      expect(d.processor.discard).toHaveBeenCalledWith(fake.uri);
     });
 
     it('sem internet: "Câmera" e "Galeria" desligadas, com o motivo; salvar continua', async () => {

@@ -499,9 +499,9 @@ describe('telas do álbum (critérios 12 e 14)', () => {
 
   describe('adicionar', () => {
     function deps(answer: UploadAnswer, log: string[] = []) {
-      const processor = new ExpoPhotoProcessor(async () => 1234);
+      const processor = new ExpoPhotoProcessor(async () => 1234, async (uri) => void log.push(`apaga ${uri}`));
       const source: PhotoSource = { pick: async (from) => (log.push(`pick ${from}`), { uri: 'file:///original.jpg', width: 4000, height: 3000 }) };
-      const spied: PhotoProcessor = { process: async (...args) => (log.push('process'), processor.process(...args)) };
+      const spied: PhotoProcessor = { process: async (...args) => (log.push('process'), processor.process(...args)), discard: (uri) => processor.discard(uri) };
       const uploads: { photo: unknown; fields: AlbumFields | undefined }[] = [];
       const api: PhotoApi = {
         upload: async (photo, fields) => (log.push('upload'), uploads.push({ photo, fields }), answer),
@@ -537,7 +537,8 @@ describe('telas do álbum (critérios 12 e 14)', () => {
       await settle();
       press(t.send);
       await waitFor(() => expect(handlers.onDone).toHaveBeenCalledOnce());
-      expect(log).toEqual(['pick library', 'process', 'upload']);
+      // A cópia do seletor sai logo depois da redução; o JPEG reduzido sai depois do envio com sucesso.
+      expect(log).toEqual(['pick library', 'process', 'apaga file:///original.jpg', 'upload', 'apaga file:///reduzida.jpg']);
       expect(spy.resize).toEqual([{ width: 1600, height: 1200 }]);
       expect(uploads).toEqual([{ photo: { uri: 'file:///reduzida.jpg', width: 1600, height: 1200, bytes: 1234 }, fields: { angle: 'side', takenOn: '2027-01-20' } }]);
       expect((await readAlbum(store)).map(({ photoId }) => photoId)).toContain(uuid(2650));
