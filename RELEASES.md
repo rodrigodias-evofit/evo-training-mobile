@@ -1,5 +1,15 @@
 # Versões
 
+## v0.8.0 | 18/12/2026 | Decisões do dono: aviso versão 2
+
+**Entrou**
+- O aplicativo confere o aviso de privacidade quando volta para a frente. Quem estava com o aplicativo aberto também vê o aviso novo e aceita de novo.
+- Os agentes de código não leem os arquivos de segredo.
+
+**Testes:** 772 testes rápidos passaram.
+
+**Como voltar:** publique de novo a 0.7.1. Nenhuma versão foi para as lojas.
+
 ## v0.7.1 | 18/12/2026 | Correções da auditoria de segurança
 
 **Entrou**
