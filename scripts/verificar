@@ -19,7 +19,7 @@ run yarn export:android
 if [ "$mode" = "--full" ]; then
   EXPO_PUBLIC_API_BASE_URL=http://127.0.0.1:4316 run yarn export:web
   run yarn playwright test --workers=1
-  run yarn npm audit --severity critical
+  run yarn npm audit --severity high
   ../.squad/verificar-nomes.sh . | tail -1 | grep -q LIMPO
 fi
 echo "verificar $mode: ok"

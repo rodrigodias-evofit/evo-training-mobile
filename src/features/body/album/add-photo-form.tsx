@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/button';
 import { Choice, Field } from '@/components/fields';
@@ -63,6 +63,10 @@ export function AddPhotoScreen({ deps, onDone, now = Date.now, ...gateProps }: A
   const [errors, setErrors] = useState<Errors>({});
   const [status, setStatus] = useState<'idle' | 'photo' | 'sending' | 'failed'>('idle');
   const [failure, setFailure] = useState<string | null>(null);
+  const localUri = photo?.uri ?? null;
+  const { processor } = deps;
+  // O JPEG reduzido sai do cache quando sai da tela: troca de foto ou saída do formulário sem enviar.
+  useEffect(() => (localUri ? () => void processor.discard(localUri) : undefined), [localUri, processor]);
   if (gate || !sync || !album) return gate ?? <StateLoading />;
   const online = sync.online;
   const busy = status === 'photo' || status === 'sending';
@@ -99,6 +103,8 @@ export function AddPhotoScreen({ deps, onDone, now = Date.now, ...gateProps }: A
         return setStatus('failed');
       }
       await album!.added(added);
+      // A foto foi enviada: o arquivo local não serve mais.
+      await processor.discard(parsed.photo.uri);
       setStatus('idle');
       onDone();
     } catch {

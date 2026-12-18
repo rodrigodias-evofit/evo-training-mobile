@@ -30,9 +30,22 @@ export function assertProcessed(photo: ProcessedPhoto): ProcessedPhoto {
   return photo;
 }
 
-/** Escolhe e reduz a foto. Nulo quando o aluno desiste. */
+/**
+ * Escolhe e reduz a foto. Nulo quando o aluno desiste.
+ * A cópia do seletor sai do cache logo depois da redução: só o JPEG reduzido segue para a tela e para o envio.
+ * Se a redução falha, nenhum arquivo da foto fica no cache.
+ */
 export async function preparePhoto(d: { source: PhotoSource; processor: PhotoProcessor }, from: 'camera' | 'library'): Promise<ProcessedPhoto | null> {
   const picked = await d.source.pick(from);
   if (!picked) return null;
-  return assertProcessed(await d.processor.process(picked.uri, picked.width, picked.height));
+  let processed: ProcessedPhoto | null = null;
+  try {
+    processed = await d.processor.process(picked.uri, picked.width, picked.height);
+    return assertProcessed(processed);
+  } catch (error) {
+    if (processed) await d.processor.discard(processed.uri);
+    throw error;
+  } finally {
+    if (processed?.uri !== picked.uri) await d.processor.discard(picked.uri);
+  }
 }

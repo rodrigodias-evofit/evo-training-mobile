@@ -88,6 +88,10 @@ export function MealFormScreen({ meal, deps, isAthlete, onDone, onConsent, now =
   const record = sync?.record;
   const pack = sync?.pack ?? null;
   const recorder = useMemo(() => (record ? createMealRecorder({ engine: { record }, pack: () => pack }) : null), [record, pack]);
+  const localUri = photo.kind === 'picked' || photo.kind === 'uploaded' ? photo.photo.uri : null;
+  const { processor } = deps;
+  // O JPEG reduzido sai do cache quando sai da tela: troca de foto, "Remover foto" ou saída do formulário sem salvar.
+  useEffect(() => (localUri ? () => void processor.discard(localUri) : undefined), [localUri, processor]);
 
   if (!isAthlete) return <StateForbidden />;
   if (!sync || !recorder) return <StateLoading />;
@@ -112,7 +116,10 @@ export function MealFormScreen({ meal, deps, isAthlete, onDone, onConsent, now =
     const parsed = parseMealForm(form, tz, photoId);
     if (!parsed.ok) return void setErrors(parsed.errors);
     const result = await recorder!.save(meal?.id ?? null, parsed.data);
-    if (result.stored) onDone();
+    if (!result.stored) return;
+    // Refeição guardada, com ou sem a foto: o arquivo local não serve mais.
+    if (localUri) await processor.discard(localUri);
+    onDone();
   }
 
   async function save(withPhoto = true) {
