@@ -14,7 +14,8 @@ export interface SyncLoopDeps {
   flush: (force: boolean) => void;
   /** Volta ao primeiro plano: baixa o pacote de novo e envia. */
   onForeground: () => void;
-  onNetwork: (online: boolean) => void;
+  /** `event`: aviso `online`/`offline` do navegador. `ping`: resposta do `GET /healthz`, só quando nenhum aviso chegou durante a consulta. */
+  onNetwork: (online: boolean, from: 'event' | 'ping') => void;
 }
 
 /**
@@ -23,12 +24,15 @@ export interface SyncLoopDeps {
  */
 export function startSyncLoop(d: SyncLoopDeps): () => void {
   let ticks = 0;
+  // Conta os avisos do navegador. Uma consulta feita com rede e respondida depois do aviso `offline` não desfaz o aviso.
+  let events = 0;
   const tick = async () => {
     ticks += 1;
     try {
       if (await d.hasPending()) {
+        const seen = events;
         const online = await d.ping();
-        d.onNetwork(online);
+        if (seen === events) d.onNetwork(online, 'ping');
         if (online) d.flush(false);
         else if (ticks % (FLUSH_EVERY_MS / PING_EVERY_MS) === 0) d.flush(false);
       }
@@ -44,10 +48,14 @@ export function startSyncLoop(d: SyncLoopDeps): () => void {
   });
   const web = Platform.OS === 'web' && typeof window !== 'undefined';
   const online = () => {
-    d.onNetwork(true);
+    events += 1;
+    d.onNetwork(true, 'event');
     d.flush(true);
   };
-  const offline = () => d.onNetwork(false);
+  const offline = () => {
+    events += 1;
+    d.onNetwork(false, 'event');
+  };
   if (web) {
     window.addEventListener('online', online);
     window.addEventListener('offline', offline);

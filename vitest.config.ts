@@ -17,7 +17,8 @@ export default defineConfig({
         test: {
           name: 'dom',
           environment: 'jsdom',
-          include: ['src/{components,features}/**/*.spec.{ts,tsx}'],
+          // `src/core/**/*.spec.tsx`: teste de provedor React do núcleo (o `SyncProvider`), que precisa do DOM.
+          include: ['src/{components,features}/**/*.spec.{ts,tsx}', 'src/core/**/*.spec.tsx'],
           setupFiles: ['src/test/setup.ts'],
         },
       },

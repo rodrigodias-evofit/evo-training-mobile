@@ -79,9 +79,14 @@ function UserSync({ client, store, userId, isCurrentUser, now = Date.now, childr
     }
   }, [store]);
 
+  // Cada aviso do navegador (online/offline) soma 1. Uma resposta de pedido feito antes do último aviso não grava "online":
+  // sem isso, o pacote pedido com rede e respondido depois de a rede cair devolvia "online" por cima do aviso (L-131).
+  // A resposta do `/healthz` não soma: ela é um pedido como os outros, e o laço já a descarta quando um aviso chega no meio.
+  const netSeq = useRef(0);
   const refresh = useCallback(async (): Promise<RefreshOutcome> => {
+    const seq = netSeq.current;
     const outcome = await refreshPack(packApi, store, () => nowRef.current(), mine).catch((): RefreshOutcome => 'error');
-    if (alive.current) setOnline(outcome !== 'offline');
+    if (alive.current && seq === netSeq.current) setOnline(outcome !== 'offline');
     await reload();
     return outcome;
   }, [packApi, store, mine, reload]);
@@ -105,10 +110,11 @@ function UserSync({ client, store, userId, isCurrentUser, now = Date.now, childr
         void reload();
       });
       const flush = (force: boolean) => {
+        const seq = netSeq.current;
         void current.flush({ force }).then((outcome) => {
           if (!alive.current) return;
           if (outcome.reason === 'offline') setOnline(false);
-          else if (outcome.sent > 0) setOnline(true);
+          else if (outcome.sent > 0 && seq === netSeq.current) setOnline(true);
           // Depois de uma falha, o motor tenta de novo quando o recuo termina.
           const state = current.getState();
           if (state.kind === 'offline') current.schedule(() => flush(false), Math.max(1_000, state.nextTryAt - nowRef.current()));
@@ -127,7 +133,8 @@ function UserSync({ client, store, userId, isCurrentUser, now = Date.now, childr
         },
         flush,
         onForeground: () => void refresh().then(() => flush(false)),
-        onNetwork: (value) => {
+        onNetwork: (value, from) => {
+          if (from === 'event') netSeq.current += 1;
           if (alive.current) setOnline(value);
         },
       });
@@ -154,8 +161,11 @@ function UserSync({ client, store, userId, isCurrentUser, now = Date.now, childr
   }, [base]);
 
   const flushNow = useCallback(async () => {
+    const seq = netSeq.current;
     const outcome = await base?.engine.flush({ force: true }).catch(() => null);
-    if (outcome && alive.current) setOnline(outcome.reason !== 'offline');
+    if (!outcome || !alive.current) return;
+    if (outcome.reason === 'offline') setOnline(false);
+    else if (seq === netSeq.current) setOnline(true);
   }, [base]);
 
   const value = useMemo<SyncValue | null>(
