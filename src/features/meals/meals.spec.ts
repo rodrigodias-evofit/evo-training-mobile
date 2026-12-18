@@ -1,4 +1,4 @@
-import { configure, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, configure, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { createElement, type ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -370,6 +370,10 @@ describe('telas de refeições', () => {
       fireEvent.change(screen.getByLabelText(t.fields.kcal), { target: { value: '450' } });
     };
     const rows = () => store.getRows<MealData>('meal');
+    // No react-native-web, o Pressable só recebe o `disabled` e o `onPress` novos num efeito passivo, que o React roda depois de mudar o DOM.
+    // A foto pronta chega depois de um `await`; o DOM já mostra "Salvar" livre, mas o botão ainda está ocupado e ignora o clique.
+    // `settle` deixa o React rodar esses efeitos antes do clique. No aparelho, o React Native aplica a configuração na mesma hora.
+    const settle = () => act(async () => {});
 
     it('sem (f) mostra o pedido e não grava nada', async () => {
       pack = diaryPack('none');
@@ -404,6 +408,7 @@ describe('telas de refeições', () => {
       fireEvent.click(screen.getByRole('button', { name: t.library }));
       expect(await screen.findByText(t.photoReady)).toBeTruthy();
       expect(d.processor.process).toHaveBeenCalledWith('blob:original', 4000, 3000);
+      await settle();
       fireEvent.click(screen.getByRole('button', { name: t.save }));
       expect(await screen.findByText(t.photoFailed)).toBeTruthy();
       expect(d.photos.upload).toHaveBeenCalledWith(fake);
@@ -411,6 +416,7 @@ describe('telas de refeições', () => {
       expect(await rows()).toEqual([]);
       expect(screen.getByRole('button', { name: t.photoSkip })).toBeTruthy();
       answer = { ok: true, photo: { id: uuid(55), purpose: 'meal', angle: null, takenOn: null, width: 1600, height: 1200, bytes: 6, createdAt: '2027-03-01T15:00:00.000Z' } };
+      await settle();
       fireEvent.click(screen.getByRole('button', { name: t.photoRetry }));
       await waitFor(() => expect(onDone).toHaveBeenCalledOnce());
       expect((await rows())[0]?.data.photoId).toBe(uuid(55));
@@ -424,8 +430,11 @@ describe('telas de refeições', () => {
       fill();
       fireEvent.click(screen.getByRole('button', { name: t.camera }));
       await screen.findByText(t.photoReady);
+      await settle();
       fireEvent.click(screen.getByRole('button', { name: t.save }));
-      fireEvent.click(await screen.findByRole('button', { name: t.photoSkip }));
+      const skip = await screen.findByRole('button', { name: t.photoSkip });
+      await settle();
+      fireEvent.click(skip);
       await waitFor(() => expect(onDone).toHaveBeenCalledOnce());
       expect((await rows())[0]?.data.photoId).toBeNull();
     });
