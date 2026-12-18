@@ -1,5 +1,22 @@
 # Versões
 
+## v0.7.0 | 18/12/2026 | Sprint 6, evolução e direitos do titular
+
+**Entrou**
+- Peso e medidas com gráfico e diferença, também sem internet.
+- Álbum de evolução: fotos reduzidas, sem EXIF e sem GPS, mostradas só na memória (nada vai para a galeria nem para arquivo).
+- Privacidade e meus dados: exportar com senha, apagar a conta com senha (o aparelho apaga o banco local, a fila e a sessão), histórico de acessos e aviso de privacidade, também sem internet.
+- Com as seis autorizações revogadas, as telas de saúde mostram só o motivo e o atalho; treino e WOD seguem, também sem internet.
+
+**Testes:** 757 testes e 71 no navegador. Também passou o teste real do sprint 6, duas vezes seguidas, com API, banco, serviço de PDF, web e aplicativo reais: medidas com (a) e (f), álbum cifrado e sem EXIF, gordura desligada, exportação com senha, apagamento da conta com o banco e o disco conferidos, histórico de acessos, uso de IA e CSV da auditoria, e registros sem dado pessoal.
+
+**Sem teste ou com limite conhecido**
+- O aplicativo instalado, a câmera real e o banco cifrado no aparelho (TP-8). Leitor de tela.
+- Se o banco do aparelho recusar a limpeza duas vezes, a sessão sai, mas o arquivo cifrado fica no aparelho.
+- Medida apagada em outro aparelho não some deste.
+
+**Como voltar:** Instale a v0.6.0. Registros ainda não enviados ficam no aparelho.
+
 ## v0.6.0 | 18/12/2026 | Sprint 5, WOD, refeições e análise por IA
 
 **Entrou**
