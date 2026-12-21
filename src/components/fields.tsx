@@ -56,15 +56,16 @@ export const PrivateField = (props: Omit<FieldProps, 'autoComplete'>) => (
 );
 
 interface CheckboxProps {
+  disabled?: boolean;
   label: string;
   text: string;
   checked: boolean;
   onToggle: () => void;
 }
 
-export function Checkbox({ label, text, checked, onToggle }: CheckboxProps) {
+export function Checkbox({ label, text, checked, onToggle, disabled = false }: CheckboxProps) {
   return (
-    <Pressable role="checkbox" aria-checked={checked} accessibilityLabel={label} onPress={onToggle} style={styles.option}>
+    <Pressable role="checkbox" aria-checked={checked} disabled={disabled} aria-disabled={disabled} accessibilityLabel={label} onPress={onToggle} style={styles.option}>
       <CheckMark checked={checked} />
       <Text style={styles.optionText}>{text}</Text>
     </Pressable>

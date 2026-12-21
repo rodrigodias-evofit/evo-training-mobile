@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import type { ApiClient } from '@/api/client';
 import type { components } from '@/api/schema';
 import { Button } from '@/components/button';
+import { EquipmentPicker } from '@/components/equipment-picker';
 import { Checkbox, Field, PrivateField } from '@/components/fields';
 import { Alert, FormPage, Paragraph, Section, SlowNotice, StatePage } from '@/components/page';
 import { call, limitedText, refusalOf, refusalText, SLOW_AFTER_MS, useSending, type LoadState } from '@/components/request';
@@ -144,11 +145,12 @@ interface AnswerFormProps {
   onLogin: () => void;
 }
 
-type Errors = Partial<Record<'name' | 'password' | 'birthDate' | 'documents' | 'form', string>>;
+type Errors = Partial<Record<'name' | 'password' | 'birthDate' | 'equipment' | 'documents' | 'form', string>>;
 
 function AnswerForm({ invite, accept, refreshDocuments, onCreated, onLogin }: AnswerFormProps) {
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
+  const [equipment, setEquipment] = useState<string[] | null>(null);
   const [birthText, setBirthText] = useState('');
   const [checked, setChecked] = useState<Document['docKind'][]>([]);
   const [errors, setErrors] = useState<Errors>({});
@@ -162,11 +164,13 @@ function AnswerForm({ invite, accept, refreshDocuments, onCreated, onLogin }: An
     if (!passwordFits(password)) found.password = messages.account.passwordWeak;
     if (!birthDate) found.birthDate = messages.invite.birthDateInvalid;
     else if (!isAdult(birthDate)) found.birthDate = messages.invite.under18;
+    if (invite.equipmentOptions?.length && equipment === null) found.equipment = messages.equipment.required;
     if (!documents.every(({ docKind }) => checked.includes(docKind))) found.documents = messages.invite.docsRequired;
     setErrors(found);
     if (!birthDate || Object.keys(found).length > 0) return;
 
     const result = await accept({
+      ...(equipment !== null ? { equipment } : {}),
       name: name.trim(), password, birthDate, acceptedDocs: documents.map(({ docKind, version }) => ({ docKind, version })),
     });
     if (result.ok) return; // o guarda do `_layout` leva para a aba "Hoje"
@@ -194,6 +198,9 @@ function AnswerForm({ invite, accept, refreshDocuments, onCreated, onLogin }: An
         keyboardType="number-pad" autoComplete="birthdate-full" error={errors.birthDate}
       />
 
+      {invite.equipmentOptions?.length ? (
+        <EquipmentPicker options={invite.equipmentOptions} selected={equipment} onChange={setEquipment} busy={sending} />
+      ) : null}
       {documents.map(({ docKind, version, bodyPt }) => {
         const title = messages.terms.docTitle[docKind];
         const on = checked.includes(docKind);
@@ -207,6 +214,7 @@ function AnswerForm({ invite, accept, refreshDocuments, onCreated, onLogin }: An
           </Section>
         );
       })}
+      <Alert>{equipment === null ? errors.equipment : null}</Alert>
       <Alert>{errors.documents ?? null}</Alert>
       <Alert>{errors.form ?? null}</Alert>
       <SlowNotice slow={slow} />

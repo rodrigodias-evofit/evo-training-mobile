@@ -2,8 +2,10 @@ import { GlassCard } from '@/components/ginga';
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { ApiClient } from '@/api/client';
+import { Button } from '@/components/button';
+import { EquipmentPicker } from '@/components/equipment-picker';
 import { Toggle } from '@/components/fields';
-import { Alert, LinkRow, Page, Paragraph } from '@/components/page';
+import { Alert, LinkRow, Notice, Page, Paragraph } from '@/components/page';
 import { call, refusalText, useLoad, useSending } from '@/components/request';
 import { RequestState } from '@/components/request-state';
 import { StateEmpty } from '@/components/states';
@@ -18,7 +20,6 @@ interface SheetScreenProps {
   onConsent: () => void;
 }
 
-/** A ficha é do treinador: aqui o aluno só lê. A única escolha dele é aparecer no quadro. */
 export function SheetScreen({ client, onInjuries, onMarks, onConsent }: SheetScreenProps) {
   const load = useCallback(async () => {
     const [profile, meta] = await Promise.all([
@@ -31,6 +32,9 @@ export function SheetScreen({ client, onInjuries, onMarks, onConsent }: SheetScr
   const { sending, run } = useSending();
   /** Posição da chave enquanto a API não responde. */
   const [wanted, setWanted] = useState<boolean | null>(null);
+  const [draft, setDraft] = useState<string[] | null>(null);
+  const [equipmentError, setEquipmentError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   if (state.status !== 'ready') {
@@ -39,7 +43,17 @@ export function SheetScreen({ client, onInjuries, onMarks, onConsent }: SheetScr
   const { profile, equipment } = state.data;
   const { goal, level, daysPerWeek, minutesPerSession } = profile;
   const nameOf = (code: string) => equipment.find((item) => item.code === code)?.namePt ?? code;
-  const empty = !goal && !level && !daysPerWeek && !minutesPerSession && profile.equipment.length === 0;
+  const empty = !goal && !level && !daysPerWeek && !minutesPerSession;
+
+  const saveEquipment = () => run(async () => {
+    if (draft === null) return;
+    setEquipmentError(null);
+    const answer = await call(client.PUT('/v1/athletes/me/preferences', { body: { equipment: draft } }), 204);
+    if (!answer.ok) return setEquipmentError(refusalText(answer.refusal, messages.equipment.failed));
+    setData({ equipment, profile: { ...profile, equipment: draft, bodyweightOnly: draft.length === 0 } });
+    setDraft(null);
+    setSaved(true);
+  });
 
   const toggleBoard = () => run(async () => {
     const showOnBoard = !profile.showOnBoard;
@@ -59,12 +73,29 @@ export function SheetScreen({ client, onInjuries, onMarks, onConsent }: SheetScr
           <Row label={messages.sheet.level} value={level && messages.sheet.levels[level]} />
           <Row label={messages.sheet.days} value={daysPerWeek} />
           <Row label={messages.sheet.minutes} value={minutesPerSession} />
-          <Row label={messages.sheet.equipment} value={profile.bodyweightOnly ? messages.sheet.bodyweightOnly : profile.equipment.map(nameOf).join(', ')} />
           <Paragraph>{messages.sheet.askCoach}</Paragraph>
         </GlassCard>
       )}
+      <GlassCard>
+        {draft === null ? (
+          <>
+            <Row label={messages.sheet.equipment} value={profile.bodyweightOnly ? messages.sheet.bodyweightOnly : profile.equipment.map(nameOf).join(', ')} />
+            {saved ? <Notice>{messages.equipment.saved}</Notice> : null}
+            <Button variant="secondary" label={messages.equipment.edit} disabled={sending}
+              onPress={() => { setSaved(false); setDraft(profile.equipment); }} />
+          </>
+        ) : (
+          <>
+            <EquipmentPicker options={equipment} selected={draft} onChange={setDraft} busy={sending} />
+            <Alert>{equipmentError}</Alert>
+            <Button label={messages.equipment.save} busyLabel={messages.equipment.saving} busy={sending} onPress={() => void saveEquipment()} />
+            <Button variant="link" label={messages.equipment.cancel} disabled={sending}
+              onPress={() => { setDraft(null); setEquipmentError(null); }} />
+          </>
+        )}
+      </GlassCard>
       <Toggle
-        label={messages.sheet.board} states={messages.sheet.boardStates} on={wanted ?? profile.showOnBoard} busy={sending}
+        label={messages.sheet.board} states={messages.sheet.boardStates} on={wanted ?? profile.showOnBoard} busy={sending || draft !== null}
         onToggle={() => void toggleBoard()}
       />
       <Alert>{error}</Alert>

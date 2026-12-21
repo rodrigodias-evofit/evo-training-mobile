@@ -77,7 +77,7 @@ describe('ficha', () => {
     await screen.findByRole('switch');
   };
 
-  it('mostra a ficha só para leitura, com os nomes em português', async () => {
+  it('mostra os dados definidos pelo treinador com os nomes em português', async () => {
     await open(profile({ level: null }));
     for (const value of ['Força', sheet.unset, '4', '60', 'Barra, Halter', sheet.askCoach]) expect(screen.getByText(value)).toBeTruthy();
     expect(document.querySelectorAll('input')).toHaveLength(0);
@@ -86,6 +86,33 @@ describe('ficha', () => {
     press(screen.getByRole('link', { name: sheet.marks }));
     expect(onInjuries).toHaveBeenCalledOnce();
     expect(onMarks).toHaveBeenCalledOnce();
+  });
+
+  it('salva os equipamentos mesmo com a ficha vazia e mantém a escolha ao falhar', async () => {
+    const sent: unknown[] = [];
+    server.use(http.put(API + PREFERENCES, async ({ request }) => {
+      sent.push(await request.json());
+      return sent.length === 1 ? HttpResponse.error() : noContent();
+    }));
+    await open(EMPTY);
+    const m = messages.equipment;
+    press(button(m.edit));
+    const box = (name: string) => screen.getByRole('checkbox', { name });
+    expect(isChecked(box(m.none))).toBe(true);
+    press(box('Barra'));
+    expect(isChecked(box(m.none))).toBe(false);
+    press(button(m.save));
+    await screen.findByRole('alert');
+    expect(isChecked(box('Barra'))).toBe(true);
+    press(button(m.save));
+    await screen.findByText(m.saved);
+    expect(sent).toEqual([{ equipment: ['barbell'] }, { equipment: ['barbell'] }]);
+    press(button(m.edit));
+    press(box(m.none));
+    expect(isChecked(box('Barra'))).toBe(false);
+    press(button(m.cancel));
+    expect(screen.getByText('Barra')).toBeTruthy();
+    expect(sent).toHaveLength(2);
   });
 
   it('a chave do quadro vem desligada e liga quando a API confirma', async () => {

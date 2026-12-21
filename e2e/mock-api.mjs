@@ -8,11 +8,11 @@ import { extendTraining, handleTraining, registerEntity, registerPackSection, se
 import { applyWodResult, handleWod, wodPackSection } from './mock-wod.mjs';
 import { handleMeasurements, measurementEntity } from './mock-measurements.mjs'; // HIST-ET-025
 import { handleAlbum } from './mock-album.mjs'; // HIST-ET-026: rotas 93 a 96
+import { handleMeals, mealFeatures, mealsExtension, setPackConsent as setMealsConsent } from './mock-meals.mjs'; // HIST-ET-023 e HIST-ET-024
 
 // WOD do aluno (HIST-ET-022): a seção do pacote e a entidade do lote entram pelos registros do treino.
 registerPackSection(wodPackSection);
 registerEntity('wod_result', (op) => applyWodResult(op));
-import { handleMeals, mealFeatures, mealsExtension, setPackConsent as setMealsConsent } from './mock-meals.mjs'; // HIST-ET-023 e HIST-ET-024
 
 // Medidas (HIST-ET-025): a entidade entra pelo registro do treino (L-124). O estado de `health_diary` é o que
 // `mealsExtension` põe no pacote; a leitura passa pela mesma função, para haver um só dono dessa autorização.
@@ -67,6 +67,7 @@ const person = (n, name, email, role, accepted) => ({
   accepted: new Map(accepted ? TERMS.map(({ docKind }) => [docKind, PUBLISHED]) : []),
   consents: new Map(), // tipo -> { state, decidedAt, textVersion }
   showOnBoard: false,
+  equipment: ['barbell', 'dumbbell'],
   marks: [],
   injuries: [],
 });
@@ -310,6 +311,7 @@ createServer(async (req, res) => {
     return send(200, {
       teamName: TEAM.name,
       roles: { admin: false, coach: false, athlete: false, [invite.role]: true },
+      ...(invite.role === 'athlete' ? { equipmentOptions: META.equipment } : {}),
       emailMasked: invite.email.replace(/^(.).*@/, '$1***@'),
       documents: TERMS.map(({ docKind, version, bodyPt }) => ({ docKind, version, bodyPt })),
     });
@@ -327,7 +329,7 @@ createServer(async (req, res) => {
     if (body.password.length < 10) return fail(422, 'PASSWORD_WEAK', 'A senha precisa ter de 10 a 128 caracteres.');
     if (people.has(invite.email)) return fail(409, 'EMAIL_IN_USE', 'Não foi possível usar este e-mail.');
     invite.used = true;
-    people.set(invite.email, { ...person(people.size + 1, body.name, invite.email, invite.role, true), password: body.password });
+    people.set(invite.email, { ...person(people.size + 1, body.name, invite.email, invite.role, true), equipment: body.equipment ?? [], password: body.password });
     return send(201, openSession(invite.email, body));
   }
 
@@ -524,13 +526,14 @@ createServer(async (req, res) => {
   if (route === 'GET /v1/athletes/me/profile') {
     return send(200, {
       athleteId: user.id, goal: 'strength', level: null, daysPerWeek: 4, minutesPerSession: 60, showOnBoard: owner.showOnBoard,
-      equipment: ['barbell', 'dumbbell'], complete: false, missing: ['level'], bodyweightOnly: false,
+      equipment: owner.equipment, complete: false, missing: ['level'], bodyweightOnly: owner.equipment.length === 0,
     });
   }
   if (route === 'PUT /v1/athletes/me/preferences') {
     const body = await readJson(req);
-    if (typeof body?.showOnBoard !== 'boolean') return invalid();
-    owner.showOnBoard = body.showOnBoard;
+    if (typeof body?.showOnBoard !== 'boolean' && !Array.isArray(body?.equipment)) return invalid();
+    if (body.showOnBoard !== undefined) owner.showOnBoard = body.showOnBoard;
+    if (body.equipment !== undefined) owner.equipment = body.equipment;
     return send(204);
   }
 

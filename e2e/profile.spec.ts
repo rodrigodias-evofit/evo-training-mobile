@@ -34,7 +34,7 @@ async function expectFits(page: Page) {
   }
 }
 
-test('ficha só para leitura; a chave do quadro começa desligada, volta sem rede e grava com rede', async ({ page, context }) => {
+test('dados do treino na ficha; a chave do quadro começa desligada, volta sem rede e grava com rede', async ({ page, context }) => {
   for (const value of ['Força', 'Não informado', 'Barra, Halter']) await expect(text(page, value)).toBeVisible();
   await expectFits(page);
   const board = page.getByRole('switch', { name: 'Aparecer no quadro da turma' });

@@ -22,6 +22,7 @@ async function fillAnswer(page: Page, birth: string) {
   await field(page, 'Nome completo').fill('Aluno Convidado');
   await field(page, 'Senha').fill(PASSWORD);
   await field(page, 'Data de nascimento (dia, mês e ano)').pressSequentially(birth);
+  await page.getByRole('checkbox', { name: 'Halter' }).click();
   await page.getByRole('checkbox', { name: 'Li e aceito: Termos de uso' }).click();
   await page.getByRole('checkbox', { name: 'Li e aceito: Aviso de privacidade' }).click();
 }
@@ -62,6 +63,16 @@ test('aluno aceita o convite pelo link e entra; o código não fica guardado nem
   await expect(page.getByText('Nenhuma semana publicada.')).toBeVisible();
   await expectNotStored(page, context, token);
   expect(logs.join('\n')).not.toContain(token);
+  await page.getByRole('tab', { name: 'Perfil' }).click();
+  await page.getByRole('link', { name: 'Minha ficha' }).click();
+  await expect(page.getByText('Halter', { exact: true })).toBeVisible();
+  await button(page, 'Editar equipamentos').click();
+  await page.getByRole('checkbox', { name: 'Só peso do corpo' }).click();
+  await button(page, 'Salvar equipamentos').click();
+  await expect(page.getByText('Seu treinador já pode ver a lista atualizada.')).toBeVisible();
+  await page.goBack();
+  await page.getByRole('link', { name: 'Minha ficha' }).click();
+  await expect(page.getByText('Nenhum item marcado. O sistema usa só peso do corpo.')).toBeVisible();
   expect((await request.post(`${API}/v1/auth/invites/inspect`, { data: { token } })).status()).toBe(410);
 });
 

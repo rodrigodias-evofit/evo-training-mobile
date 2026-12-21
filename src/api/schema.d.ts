@@ -546,7 +546,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** O aluno escolhe se aparece no quadro da turma (padrão desligado) */
+        /** O aluno atualiza seus equipamentos e/ou sua participação no quadro da turma */
         put: operations["putMyPreferences"];
         post?: never;
         delete?: never;
@@ -1755,6 +1755,8 @@ export interface components {
             teamName: string;
             roles: components["schemas"]["Roles"];
             emailMasked: string;
+            /** @description Opções para o convite de aluno. */
+            equipmentOptions?: components["schemas"]["CatalogCodeName"][];
             documents: components["schemas"]["InviteDocument"][];
         };
         InviteAcceptRequest: {
@@ -1763,6 +1765,8 @@ export interface components {
             password: string;
             /** Format: date */
             birthDate?: string;
+            /** @description Só para alunos. Lista vazia indica treino com o peso do corpo. */
+            equipment?: string[];
             acceptedDocs: {
                 /** @enum {string} */
                 docKind: "terms" | "privacy";
@@ -1993,8 +1997,10 @@ export interface components {
             /** Format: date */
             closedOn?: string;
         };
+        /** @description Envie ao menos um campo. Os campos omitidos são preservados. Uma lista vazia remove os equipamentos. */
         PreferencesRequest: {
-            showOnBoard: boolean;
+            showOnBoard?: boolean;
+            equipment?: string[];
         };
         ConsentTextsResponse: {
             texts: {
@@ -4959,7 +4965,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            /** @description AGE_UNDER_18 (aluno menor de 18 anos), PASSWORD_WEAK (senha fora de 10 a 128 caracteres ou senha comum) ou VALIDATION_FAILED (documentos vigentes não aceitos ou aluno sem birthDate) */
+            /** @description AGE_UNDER_18 (aluno menor de 18 anos), PASSWORD_WEAK (senha fora de 10 a 128 caracteres ou senha comum) ou VALIDATION_FAILED (documentos vigentes não aceitos, equipamento inválido ou aluno sem birthDate) */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -6733,6 +6739,15 @@ export interface operations {
             };
             /** @description FORBIDDEN (o papel do usuário não pode usar esta rota) */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description VALIDATION_FAILED (equipamento desconhecido) */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

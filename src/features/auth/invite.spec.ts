@@ -138,8 +138,20 @@ describe('tela do convite', () => {
     type(messages.invite.name, name);
     type(messages.account.password, password);
     type(messages.invite.birthDate, birth);
-    if (docs) for (const box of screen.getAllByRole('checkbox')) fireEvent.click(box);
+    if (docs) for (const box of screen.getAllByRole('checkbox', { name: /^Li e aceito/ })) fireEvent.click(box);
   }
+
+  it.each([['Halter', ['dumbbell']], [messages.equipment.none, []]] as const)('envia a escolha do aluno no convite (%s)', async (choice, codes) => {
+    await openForm(invite({ equipmentOptions: [{ code: 'dumbbell', namePt: 'Halter' }] }));
+    fill();
+    press(messages.invite.submit);
+    expect(accept).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.getByRole('button', { name: messages.invite.submit }).getAttribute('aria-busy')).not.toBe('true'));
+    expect(alerts()).toContain(messages.equipment.required);
+    fireEvent.click(screen.getByRole('checkbox', { name: choice }));
+    press(messages.invite.submit);
+    await waitFor(() => expect(accept).toHaveBeenCalledWith(expect.objectContaining({ equipment: codes })));
+  });
 
   it('código que não é de convite não chama a API', () => {
     const inspect = vi.fn(() => HttpResponse.json(invite()));
