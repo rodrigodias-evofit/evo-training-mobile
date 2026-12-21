@@ -128,6 +128,7 @@ function ClockBar({ title, active, startedAt, alertStatus, enableExact }: {
   const limit = active?.limit;
   const seconds = limit == null ? Math.floor(ms / 1000) : Math.ceil(limit - ms / 1000);
   const expired = limit != null && seconds === 0;
+  const phase = active?.phase === 'rest' ? t.restClock(active.setNo) : active && messages.training.set(active.setNo);
 
   return (
     <View style={styles.bar}>
@@ -141,8 +142,8 @@ function ClockBar({ title, active, startedAt, alertStatus, enableExact }: {
           {active && (
             <>
               <View style={styles.grow}>
-                <Text style={styles.caption}>{paused ? t.paused : active.phase === 'rest' ? t.restTitle : messages.training.set(active.setNo)}</Text>
-                <Text role="timer" accessibilityLabel={active.phase === 'rest' ? t.restTitle : messages.training.set(active.setNo)}
+                <Text style={styles.caption}>{paused ? t.paused : phase}</Text>
+                <Text role="timer" accessibilityLabel={phase ?? undefined}
                   style={[styles.digits, styles.yellow]}>{clockText(seconds)}</Text>
               </View>
               {!expired && <Pressable role="button" accessibilityLabel={paused ? t.resume : t.pause} style={styles.icon}

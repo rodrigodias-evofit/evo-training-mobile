@@ -54,6 +54,7 @@ export function SetRow({ item, setNo, saved, suggestionKg, onSave, video, onPain
   const target = { itemId: item.id, setNo };
   const key = setKey(target);
   const editing = saved?.done === true;
+  const countSets = item.sets ?? 1;
   const rest = clock.active?.phase === 'rest' ? clock.active : null;
   const fields = clock.drafts?.[key] ?? {
     kg: text(saved?.loadKg ?? null), reps: text(saved?.reps ?? null), rpe: text(saved?.rpe ?? null),
@@ -87,18 +88,31 @@ export function SetRow({ item, setNo, saved, suggestionKg, onSave, video, onPain
 
   return (
     <>
-      <Exercise item={item} video={video} done={editing || !!rest}
-        action={!editing && !rest && !busy ? { label: c.shortcut(exerciseName, setNo), onPress: startRest } : undefined} />
+      <Exercise item={item} video={video} />
       {suggestionKg === null ? null : <Text style={type.detail}>{t.lastLoad(formatKg(suggestionKg))}</Text>}
       {!editing && <IntervalSetting item={item} />}
       <View style={styles.row} accessibilityLabel={`${t.set(setNo)}: ${exerciseName}`}>
-        <Text role="heading" accessibilityLiveRegion="polite" style={type.name}>{c.series(setNo, item.sets ?? 1)}</Text>
+        <View style={styles.phaseRow} accessibilityLiveRegion="polite">
+          <Text role="heading" style={type.name}>{c.series(setNo, countSets)}</Text>
+          {!editing && (
+            <Text style={[styles.phase, rest && styles.restPhase]}>
+              {rest ? rest.startedAt === null ? c.restPaused : c.restPhase(setNo) : c.workPhase}
+            </Text>
+          )}
+        </View>
+        {!editing && countSets > 1 && (
+          <View aria-hidden style={styles.steps}>
+            {Array.from({ length: countSets }, (_, i) => (
+              <View key={i} style={[styles.step, i < setNo && styles.reached, rest && i === setNo - 1 && styles.restStep]} />
+            ))}
+          </View>
+        )}
         {!editing && !clock.active && item.durationSec != null && (
           <Button variant="secondary" label={c.start} accessibilityLabel={c.startLabel(exerciseName, setNo)}
             onPress={() => send({ kind: 'start', target, duration: item.durationSec })} />
         )}
         {!editing && !rest && (
-          <Button label={c.restNow} accessibilityLabel={c.restLabel(exerciseName, setNo)} onPress={startRest} disabled={busy} />
+          <Button label={c.restNow(setNo)} onPress={startRest} disabled={busy} />
         )}
         {rest && <Text style={type.detail}>{c.duringRest}</Text>}
         <View style={styles.fields}>
@@ -115,7 +129,7 @@ export function SetRow({ item, setNo, saved, suggestionKg, onSave, video, onPain
         </View>
         <Alert>{status === 'failed' ? messages.state.error : errors.kg || errors.reps || errors.rpe ? c.retry : null}</Alert>
         <Button variant={editing || rest ? 'primary' : 'secondary'} label={editing ? c.correct : rest ? c.next : c.skip}
-          accessibilityLabel={t.saveLabel(exerciseName, setNo)} busy={busy} onPress={() => void save()} />
+          accessibilityLabel={rest ? c.next : t.saveLabel(exerciseName, setNo)} busy={busy} onPress={() => void save()} />
       </View>
       <Button variant="link" label={t.pain} accessibilityLabel={t.painLabel(item.exerciseName)} onPress={onPain} />
     </>
@@ -124,6 +138,14 @@ export function SetRow({ item, setNo, saved, suggestionKg, onSave, video, onPain
 
 const styles = StyleSheet.create({
   row: { gap: 8, paddingVertical: 8, borderTopWidth: 1, borderColor: theme.line },
+  phaseRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 },
+  phase: { ...type.chip, paddingHorizontal: 10, paddingVertical: 5, borderRadius: theme.radius.pill,
+    overflow: 'hidden', backgroundColor: theme.tintGreen, color: theme.accentDark },
+  restPhase: { backgroundColor: theme.yellow, color: theme.text },
+  steps: { flexDirection: 'row', gap: 4, marginBottom: 4 },
+  step: { flex: 1, height: 5, borderRadius: 4, backgroundColor: theme.line },
+  reached: { backgroundColor: theme.accent },
+  restStep: { backgroundColor: theme.yellow },
   fields: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   field: { flexGrow: 1, flexBasis: 80 },
 });

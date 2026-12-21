@@ -80,7 +80,7 @@ test('fluxo 1: o aluno registra uma série do treino sem internet e vê o contad
   const row = shown(page, page.locator('[aria-label="Série 1: Agachamento"]'));
   await expect(row).toBeVisible();
   await expectFlow(page, 'treino do dia', [
-    'Iniciar descanso de Agachamento após a série 1', 'Descansar após a série 1 de Agachamento',
+    'Ajustar descanso de Agachamento', 'Iniciar descanso da série 1',
     'Carga (kg)', 'Repetições', 'RPE (1 a 10)', 'Salvar a série 1 de Agachamento', 'Senti dor em Agachamento', 'Finalizar treino', 'Hoje',
   ]);
   await row.getByLabel('Repetições').fill('5');
@@ -125,7 +125,7 @@ test('fluxo 4: o aluno abre as autorizações, lê o texto, ativa e revoga', asy
   await expectFlow(page, 'autorização revogada', ['Ativar']);
 });
 
-test('o círculo inicia o descanso, o tempo total continua e o app avança e permite corrigir', async ({ page, context }) => {
+test('a série tem um único botão de descanso, o intervalo é numerado e o relógio geral continua', async ({ page, context }) => {
   await context.setOffline(true);
   const base = Date.now();
   const at = (seconds: number) => page.clock.setFixedTime(new Date(base + seconds * 1000));
@@ -138,15 +138,22 @@ test('o círculo inicia o descanso, o tempo total continua e o app avança e per
   await expect(text(page, 'Definido pelo treinador')).toBeVisible();
   await expect(text(page, 'Série 2 de 7')).toHaveCount(0);
   await at(20);
-  await button(page, 'Iniciar descanso de Agachamento após a série 1').click();
+  await expect(text(page, 'Em execução')).toBeVisible();
+  await expect(shown(page, page.getByRole('button', { name: /^Iniciar descanso/ }))).toHaveCount(1);
+  await button(page, 'Iniciar descanso da série 1').click();
+  await expect(text(page, '1º intervalo')).toBeVisible();
+  await expect(text(page, 'Descanso 1')).toBeVisible();
+  await expect(button(page, 'Iniciar descanso da série 1')).toHaveCount(0);
   await expect(rest).toHaveText('01:15');
   await at(35);
   await expect(rest).toHaveText('01:00');
   await button(page, 'Pausar').click();
+  await expect(text(page, 'Descanso pausado')).toBeVisible();
   await at(90);
   await expect(total).toHaveText('01:30');
   await expect(rest).toHaveText('01:00');
   await button(page, 'Retomar').click();
+  await expect(text(page, '1º intervalo')).toBeVisible();
   await button(page, 'Ajustar descanso de Agachamento').click();
   await button(page, '00:30').click();
   await button(page, 'Aplicar').click();
@@ -169,7 +176,10 @@ test('o círculo inicia o descanso, o tempo total continua e o app avança e per
   await row.getByLabel('Repetições').fill('6');
   await button(page, 'Salvar a série 1 de Agachamento').click();
   await expect(text(page, 'Série 2 de 7')).toBeVisible();
-  await button(page, 'Descansar após a série 2 de Agachamento').click();
+  await expect(text(page, 'Em execução')).toBeVisible();
+  await button(page, 'Iniciar descanso da série 2').click();
+  await expect(text(page, '2º intervalo')).toBeVisible();
+  await expect(text(page, 'Descanso 2')).toBeVisible();
   await expect(rest).toHaveText('00:30');
   await button(page, 'Ajustar descanso de Agachamento').click();
   await button(page, 'Usar tempo do treinador · 01:15').click();
@@ -187,7 +197,7 @@ test('ao voltar de uma suspensão, salva o rascunho uma vez e passa ao próximo 
   for (let i = 1; i <= 6; i++) await button(page, 'Salvar a série ' + i + ' de Agachamento').click();
   const now = Date.now();
   await page.clock.setFixedTime(new Date(now));
-  await button(page, 'Descansar após a série 7 de Agachamento').click();
+  await button(page, 'Iniciar descanso da série 7').click();
   await shown(page, page.getByLabel('Repetições', { exact: true })).fill('8');
   await page.goBack();
   await page.clock.setFixedTime(new Date(now + 48000));
@@ -203,13 +213,13 @@ test('ao voltar de uma suspensão, salva o rascunho uma vez e passa ao próximo 
 test('dados inválidos no fim do descanso mantêm a série aberta para correção', async ({ page, context }) => {
   await context.setOffline(true);
   await button(page, 'Iniciar treino').click();
-  await button(page, 'Descansar após a série 1 de Agachamento').click();
+  await button(page, 'Iniciar descanso da série 1').click();
   const reps = shown(page, page.getByLabel('Repetições', { exact: true }));
   await reps.fill('1000');
   await page.clock.setFixedTime(new Date(Date.now() + 80000));
   await expect(text(page, 'Informe as repetições de 0 a 999.')).toBeVisible();
   await expect(reps).toHaveValue('1000');
   await reps.fill('12');
-  await button(page, 'Salvar a série 1 de Agachamento').click();
+  await button(page, 'Encerrar descanso e avançar').click();
   await expect(text(page, 'Série 2 de 7')).toBeVisible();
 });

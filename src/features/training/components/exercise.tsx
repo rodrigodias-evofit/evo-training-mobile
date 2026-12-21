@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { CheckMark } from '@/components/ginga';
 import { formatKg } from '@/core/i18n/format';
 import { messages } from '@/core/i18n/messages.pt-BR';
@@ -10,8 +10,8 @@ import { useWeek } from '../week-view/week-provider';
 
 const t = messages.week;
 
-export function Exercise({ item, done, compact, video, action }: {
-  item: AthleteItem; done?: boolean; compact?: boolean; video?: ReactNode; action?: { label: string; onPress: () => void };
+export function Exercise({ item, done, compact, video }: {
+  item: AthleteItem; done?: boolean; compact?: boolean; video?: ReactNode;
 }) {
   const { marks } = useWeek();
   const kg = item.loadKind === 'kg' && item.loadValue !== null ? formatKg(item.loadValue) : null;
@@ -22,11 +22,7 @@ export function Exercise({ item, done, compact, video, action }: {
   return (
     <View style={styles.group}>
       <View style={styles.row}>
-        {action ? (
-          <Pressable role="button" accessibilityLabel={action.label} style={styles.action} onPress={action.onPress}>
-            <CheckMark checked={false} />
-          </Pressable>
-        ) : done !== undefined ? <CheckMark checked={done} /> : null}
+        {done !== undefined ? <CheckMark checked={done} /> : null}
         <View style={styles.info}>
           <Text style={type.name} accessibilityLabel={done ? `${item.exerciseName}. ${t.completed}` : undefined}>{item.exerciseName}</Text>
           <View style={styles.meta}>
@@ -44,7 +40,6 @@ export function Exercise({ item, done, compact, video, action }: {
 }
 
 const styles = StyleSheet.create({
-  action: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   group: { gap: 6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
   info: { flexGrow: 1, flexBasis: 114, minWidth: 0, gap: 3 },
