@@ -156,8 +156,13 @@ test('sessão encerrada por outro aparelho leva ao login com o motivo, e o aluno
   await expect(page.getByText('Nenhuma semana publicada.')).toBeVisible();
   const other = await otherDevice(request, 'Navegador Um');
   await request.delete(`${API}/v1/me/sessions`, { headers: other });
-  await page.getByRole('tab', { name: 'Perfil' }).click();
-  await page.getByRole('link', { name: 'Aparelhos' }).click();
+  // Uma leitura em segundo plano pode receber o 401 antes do clique: aí o aplicativo já foi para o login sozinho.
+  // Os dois caminhos estão certos. Sem leitura em segundo plano, abrir "Aparelhos" faz a leitura que leva ao login.
+  await expect(async () => {
+    if (/\/login$/.test(page.url())) return;
+    await page.getByRole('tab', { name: 'Perfil' }).click({ timeout: 2_000 });
+    await page.getByRole('link', { name: 'Aparelhos' }).click({ timeout: 2_000 });
+  }).toPass({ timeout: 15_000 });
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByText('Sua sessão terminou. Entre de novo.')).toBeVisible();
   await signIn(page);
