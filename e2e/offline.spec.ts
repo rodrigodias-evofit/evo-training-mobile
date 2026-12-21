@@ -43,6 +43,22 @@ async function signInAndGetPack(page: Page) {
   await expect(button(page, 'Iniciar treino')).toBeVisible();
 }
 
+test('abrir duas vezes sem salvar não envia sessão e a primeira série envia só uma', async ({ page, request }) => {
+  await signInAndGetPack(page);
+  await button(page, 'Iniciar treino').click();
+  const first = button(page, 'Salvar a série 1 de Agachamento');
+  await expect(first).toBeVisible();
+  await expect(counter(page)).toBeHidden();
+  await page.goBack();
+  await button(page, 'Continuar treino').click();
+  await expect(first).toBeVisible();
+  await expect(counter(page)).toBeHidden();
+  expect((await serverState(request)).opsReceived).toBe(0);
+  await first.click();
+  await expect.poll(async () => (await serverState(request)).uniqueIds).toBe(2);
+  expect((await serverState(request)).duplicatesApplied).toBe(0);
+});
+
 /** Tempo, medido na página, entre o toque e a primeira tela em que `done()` é verdadeiro. */
 async function timed(page: Page, target: Locator, done: string) {
   await page.evaluate((check) => {
@@ -75,7 +91,7 @@ async function trainOffline(page: Page, context: BrowserContext) {
     `() => [...document.querySelectorAll('[aria-label="Série 1: Agachamento"]')].some((element) => !element.closest('[inert]'))`);
   expect(openDay, 'abrir o treino do dia sem internet').toBeLessThanOrEqual(1000);
   await expect(text(page, 'Você está sem internet. O treino e os registros continuam. O vídeo precisa de internet.')).toBeVisible();
-  await expect(counter(page)).toHaveText('1 para enviar'); // a sessão
+  await expect(counter(page)).toBeHidden(); // apenas abrir não gera envio
 
   for (const [index, [name, setNo]] of SETS.entries()) {
     const row = shown(page, page.locator(`[aria-label="Série ${setNo}: ${name}"]`));
@@ -126,7 +142,7 @@ test('critério 16: sem a autorização de saúde, "Senti dor" mostra só o text
   await expect(button(page, 'Avisar o treinador')).toHaveCount(0);
   await button(page, 'Entendi').click();
 
-  await expect.poll(async () => (await serverState(request)).uniqueIds, { timeout: 60_000 }).toBe(1); // só a sessão
+  expect((await serverState(request)).uniqueIds).toBe(0); // sem série ou alerta, a sessão fica no aparelho
   expect((await serverState(request)).painAlertsReceived).toBe(0);
 });
 

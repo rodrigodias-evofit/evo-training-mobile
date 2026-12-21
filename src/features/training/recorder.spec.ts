@@ -15,6 +15,31 @@ describe.each(STORES)('gravador do treino (%s)', (_, makeStore) => {
     return { ...h, recorder };
   }
 
+  it('abrir e reabrir sem salvar deixa só um rascunho local, inclusive em aberturas simultâneas', async () => {
+    const { recorder, store, engine, server } = await start();
+    const [id, second] = await Promise.all([recorder.startSession(1, VERSION), recorder.startSession(1, VERSION)]);
+    expect(second).toBe(id);
+    expect(await store.getRows('session')).toHaveLength(1);
+    expect(await store.outbox.count()).toBe(0);
+    await engine.flush();
+    expect(server.live('session')).toHaveLength(0);
+    expect(await recorder.startSession(1, VERSION)).toBe(id);
+    const input = { sessionId: id, weekItemId: uuid(700), exerciseId: uuid(600), loadKg: null, reps: 8, rpe: null, done: true };
+    await recorder.saveSet({ ...input, setNo: 1 });
+    await recorder.saveSet({ ...input, setNo: 2 });
+    expect((await store.outbox.peek(10)).map((row) => row.entity)).toEqual(['session', 'set', 'set']);
+    await engine.flush();
+    expect(server.live('session')).toHaveLength(1);
+    expect(server.live('set')).toHaveLength(2);
+  });
+
+  it('o primeiro alerta de dor inclui a sessão antes do alerta mesmo sem séries', async () => {
+    const { recorder, store, engine } = await start();
+    const sessionId = await recorder.startSession(1, VERSION);
+    await engine.record('pain_alert', uuid(103), { sessionId, exerciseId: uuid(600), note: null });
+    expect((await store.outbox.peek(10)).map((row) => row.entity)).toEqual(['session', 'pain_alert']);
+  });
+
   it('retoma a sessão aberta do mesmo dia; a série com o mesmo (sessão, item, número) reaproveita o id', async () => {
     const { recorder, store } = await start();
     const id = await recorder.startSession(1, VERSION);

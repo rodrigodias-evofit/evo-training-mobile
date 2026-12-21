@@ -33,8 +33,10 @@ export function useDayProgress(versionId: string, dayIndex: number) {
       const sessions = (await sessionRows(store))
         .filter(({ data }) => data.weekVersionId === versionId && data.dayIndex === dayIndex)
         .sort((a, b) => b.data.startedAt.localeCompare(a.data.startedAt));
-      const current = sessions.find(({ data }) => data.finishedAt === null) ?? sessions[0];
-      const previous = recent?.filter((s) => s.weekVersionId === versionId && s.dayIndex === dayIndex)
+      // Um rascunho de visualização não substitui o progresso de um treino já realizado.
+      const current = sessions.find(({ rev, data }) => rev > 0 && data.finishedAt === null)
+        ?? sessions.find(({ rev }) => rev > 0);
+      const previous = recent?.filter((s) => s.weekVersionId === versionId && s.dayIndex === dayIndex && (s.finishedAt || s.sets.length > 0))
         .sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0];
       if (current && (!current.data.finishedAt || !previous || current.data.startedAt >= previous.startedAt)) {
         return (await setsOf(store, current.id)).map(({ data }) => data);

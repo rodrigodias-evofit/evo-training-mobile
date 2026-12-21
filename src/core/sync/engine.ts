@@ -90,6 +90,19 @@ export class SyncEngine {
   async record(entity: string, id: string, data: unknown, deleted = false): Promise<number> {
     const { store } = this.d;
     const seq = await store.transaction(async () => {
+      // Rev 0 é uma sessão apenas local. Enfileire uma única vez, antes da primeira série
+      // ou do primeiro alerta de dor, na mesma transação que grava esse registro.
+      const sessionId = !deleted && CHILDREN_OF.session?.includes(entity) ? parentOf(data) : null;
+      if (sessionId) {
+        const draft = (await store.getRows('session')).find((row) => row.id === sessionId && row.rev === 0);
+        if (draft) {
+          await store.putRow('session', sessionId, 1, draft.data);
+          await store.outbox.push({
+            entity: 'session', id: sessionId, rev: 1,
+            payload: JSON.stringify({ deleted: false, data: draft.data } satisfies Payload),
+          });
+        }
+      }
       const current = (await store.getRows<unknown>(entity)).find((row) => row.id === id);
       const tomb = await store.get(SYNC_KEYS.tombstone(entity, id));
       const rev = Math.max(current?.rev ?? 0, tomb === null ? 0 : Number(tomb)) + 1;

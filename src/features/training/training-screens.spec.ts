@@ -6,6 +6,8 @@ import { createApiClient, type ApiClient } from '@/api/client';
 import type { PdfApi } from '@/core/api/pdf-api';
 import { MemoryStore } from '@/core/db/memory-store';
 import { messages } from '@/core/i18n/messages.pt-BR';
+import { SyncEngine } from '@/core/sync/engine';
+import { FakeSyncServer } from '@/core/sync/testing/fake-sync-server';
 import { SYNC_KEYS } from '@/core/sync/outbox';
 import { PACK_KEYS } from '@/core/sync/pack';
 import { SyncProvider } from '@/core/sync/sync-provider';
@@ -97,13 +99,10 @@ describe('aba "Hoje" com o treino', () => {
 
 describe('fim do treino e dor', () => {
   async function openSessionWith(sets: number) {
-    const record = async (entity: string, rowId: string, data: unknown) => {
-      const rev = ((await store.getRows(entity)).find((row) => row.id === rowId)?.rev ?? 0) + 1;
-      await store.transaction(() => store.putRow(entity, rowId, rev, data));
-      return rev;
-    };
     let nextId = 4000;
-    const recorder = createRecorder({ engine: { record }, store, now: Date.now, newId: () => uuid(nextId++), deviceId: uuid(999) });
+    const deps = { store, now: Date.now, newId: () => uuid(nextId++), deviceId: uuid(999) };
+    const engine = new SyncEngine({ ...deps, api: new FakeSyncServer(), sessionUserId: () => A });
+    const recorder = createRecorder({ ...deps, engine });
     const id = await recorder.startSession(3, uuid(800));
     for (let i = 1; i <= sets; i++) await recorder.saveSet({ sessionId: id, weekItemId: uuid(700), exerciseId: uuid(600), setNo: i, loadKg: 50, reps: 5, rpe: 8, done: true });
     return id;
@@ -124,6 +123,18 @@ describe('fim do treino e dor', () => {
     expect(screen.getByText('50%')).toBeTruthy();
     expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('50');
     expect(await store.getRows('session')).toHaveLength(1);
+  });
+
+  it('abrir o treino sem registrar séries preserva o progresso anterior em Hoje', async () => {
+    await openSessionWith(0);
+    const current = week({ days: [day(3, { blocks: [block({ items: [item({ id: uuid(700), sets: 1 })] })] })] });
+    pack = packWith({ recentSessions: [{
+      id: uuid(1), weekVersionId: current.versionId, dayIndex: 3, startedAt: '2030-01-09T10:00:00Z', finishedAt: '2030-01-09T11:00:00Z', effortRpe: 7,
+      sets: [{ id: uuid(2), weekItemId: uuid(700), exerciseId: uuid(600), setNo: 1, loadKg: 60, reps: 5, rpe: 8, done: true, performedAt: '2030-01-09T10:10:00Z', receivedAt: '2030-01-09T10:11:00Z' }],
+    }] });
+    server.use(http.get(API + PATH, () => HttpResponse.json(currentWeek({ current }))));
+    render(today());
+    expect(await screen.findByText('100%')).toBeTruthy();
   });
 
   it('critério 12c: sem série, "Finalizar" pergunta; só "Finalizar assim mesmo" finaliza', async () => {

@@ -112,7 +112,7 @@ test('ciclo real: 20 séries sem internet, contador zera com a rede de volta, 1 
     expect(openToday, 'abrir "Hoje" sem internet').toBeLessThanOrEqual(1000);
     await button(page, 'Iniciar treino').click();
     await expect(shown(page, page.getByText('Você está sem internet. O treino e os registros continuam. O vídeo precisa de internet.', { exact: true }))).toBeVisible();
-    await expect(counter(page)).toHaveText('1 para enviar'); // a sessão
+    await expect(counter(page)).toBeHidden(); // apenas abrir não gera envio
 
     const setRows = shown(page, page.locator('[aria-label^="Série "][aria-label*=": "]'));
     await expect(setRows).toHaveCount(1);

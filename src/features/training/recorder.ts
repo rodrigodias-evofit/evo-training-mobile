@@ -41,18 +41,21 @@ export async function setsOf(store: LocalStore, sessionId: string): Promise<Loca
 /** A sessão tem ao menos uma série salva (RF-5.4, L-52). */
 export const sessionHasSets = async (store: LocalStore, sessionId: string) => (await setsOf(store, sessionId)).length > 0;
 
-/** Todo registro do treino passa por aqui e só chama `engine.record`: grava no aparelho e entra na fila. */
+/** Uma sessão sem atividade fica no aparelho. O motor envia a sessão junto com o primeiro registro. */
 export function createRecorder(d: RecorderDeps) {
   const iso = () => new Date(d.now()).toISOString();
   return {
     /** Retoma a sessão aberta do mesmo dia, em vez de criar outra. */
     async startSession(dayIndex: number, weekVersionId: string): Promise<string> {
-      const open = await openSession(d.store, weekVersionId, dayIndex);
-      if (open) return open.id;
-      const id = d.newId();
-      const data: SessionData = { weekVersionId, dayIndex, deviceId: d.deviceId, startedAt: iso(), finishedAt: null, effortRpe: null, note: null };
-      await d.engine.record('session', id, data);
-      return id;
+      // A consulta e a criação são atômicas, inclusive se duas telas abrirem ao mesmo tempo.
+      return d.store.transaction(async () => {
+        const open = await openSession(d.store, weekVersionId, dayIndex);
+        if (open) return open.id;
+        const id = d.newId();
+        const data: SessionData = { weekVersionId, dayIndex, deviceId: d.deviceId, startedAt: iso(), finishedAt: null, effortRpe: null, note: null };
+        await d.store.putRow('session', id, 0, data);
+        return id;
+      });
     },
 
     /** Reaproveita o id da série com o mesmo (sessão, item, número); senão cria outro. `performedAt` é a hora do aparelho. */

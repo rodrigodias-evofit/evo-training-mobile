@@ -161,6 +161,7 @@ function DaySession({ header, pending, versionId, day, onFinish, onPain }: {
   const [saved, setSaved] = useState<Map<string, Omit<SetData, 'performedAt'>>>(new Map());
   const [failed, setFailed] = useState(false);
   const recorder = training?.recorder;
+  const reload = training?.sync.reload;
   const store = training?.sync.store;
 
   useEffect(() => {
@@ -171,6 +172,8 @@ function DaySession({ header, pending, versionId, day, onFinish, onPain }: {
       const [sets, clock, sessions] = await Promise.all([setsOf(store, id), loadClock(store, id), sessionRows(store)]);
       const session = sessions.find((row) => row.id === id);
       if (!session) throw new Error('SESSION_NOT_FOUND');
+      // O rascunho não dispara o envio. Atualize o botão "Continuar treino" na tela Hoje.
+      if (session.rev === 0) void reload?.();
       const start = Date.parse(session.data.startedAt);
       if (!alive) return;
       setSaved(new Map(sets.map(({ data }) => [`${data.weekItemId}:${data.setNo}`, data])));
@@ -181,7 +184,7 @@ function DaySession({ header, pending, versionId, day, onFinish, onPain }: {
     return () => {
       alive = false;
     };
-  }, [recorder, store, day.dayIndex, versionId]);
+  }, [recorder, store, day.dayIndex, versionId, reload]);
 
   const save = useCallback(async (item: AthleteItem, setNo: number, values: { loadKg: number | null; reps: number | null; rpe: number | null; done: boolean }) => {
     if (!recorder || !sessionId) return;
