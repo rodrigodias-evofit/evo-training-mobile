@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/button';
 import { Checkbox, Field } from '@/components/fields';
 import { Alert, Notice } from '@/components/page';
@@ -7,13 +7,15 @@ import { formatNumber } from '@/core/i18n/format';
 import { messages } from '@/core/i18n/messages.pt-BR';
 import { theme } from '@/core/theme';
 import type { SetData } from '@/core/sync/types';
+import type { AthleteItem } from '../week-view/api';
+import { TimedHeading, useSetClock } from './WorkoutClock';
 import { optional, parseKg, parseReps, parseRpe } from '../validation';
 
 const t = messages.training;
 const text = (n: number | null) => (n === null ? '' : formatNumber(n));
 
 interface SetRowProps {
-  exerciseName: string;
+  item: AthleteItem;
   setNo: number;
   /** A série já salva no aparelho, quando existe. */
   saved: Omit<SetData, 'performedAt'> | null;
@@ -23,7 +25,9 @@ interface SetRowProps {
 }
 
 /** Uma série: carga, repetições, RPE e "feita". "Salvar série" grava no aparelho, com ou sem internet. */
-export function SetRow({ exerciseName, setNo, saved, suggestionKg, onSave }: SetRowProps) {
+export function SetRow({ item, setNo, saved, suggestionKg, onSave }: SetRowProps) {
+  const { exerciseName } = item;
+  const clock = useSetClock(item, setNo);
   const [kg, setKg] = useState(text(saved?.loadKg ?? null));
   const [reps, setReps] = useState(text(saved?.reps ?? null));
   const [rpe, setRpe] = useState(text(saved?.rpe ?? null));
@@ -41,6 +45,7 @@ export function SetRow({ exerciseName, setNo, saved, suggestionKg, onSave }: Set
     setStatus('saving');
     try {
       await onSave({ loadKg: load.value, reps: count.value, rpe: effort.value, done });
+      if (done) clock.afterSave();
       setStatus('saved');
     } catch {
       setStatus('failed');
@@ -49,7 +54,7 @@ export function SetRow({ exerciseName, setNo, saved, suggestionKg, onSave }: Set
 
   return (
     <View style={styles.row} accessibilityLabel={`${t.set(setNo)}: ${exerciseName}`}>
-      <Text role="heading" style={styles.title}>{t.set(setNo)}</Text>
+      <TimedHeading item={item} setNo={setNo} />
       <View style={styles.fields}>
         <View style={styles.field}>
           <Field label={t.load} value={kg} onChangeText={setKg} keyboardType="decimal-pad" inputMode="decimal" error={errors.kg}
@@ -72,7 +77,6 @@ export function SetRow({ exerciseName, setNo, saved, suggestionKg, onSave }: Set
 
 const styles = StyleSheet.create({
   row: { gap: 8, paddingVertical: 8, borderTopWidth: 1, borderColor: theme.line },
-  title: { fontSize: 15, fontFamily: theme.font.semi, color: theme.text },
   fields: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   field: { flexGrow: 1, flexBasis: 80 },
 });

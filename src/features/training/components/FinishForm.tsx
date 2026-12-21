@@ -5,6 +5,8 @@ import { Field } from '@/components/fields';
 import { Alert, Notice, Page } from '@/components/page';
 import { StateEmpty, StateLoading } from '@/components/states';
 import { messages } from '@/core/i18n/messages.pt-BR';
+import { clockKey } from '../clock';
+import { updateAlert } from '../clock-alert';
 import { useTraining } from '../hooks';
 import { sessionHasSets, sessionRows } from '../recorder';
 import { NOTE_MAX, noteOk, optional, parseEffort } from '../validation';
@@ -37,6 +39,10 @@ export function FinishForm({ sessionId, onDone }: { sessionId: string; onDone: (
       if (!(await sessionRows(sync.store)).some(({ id }) => id === sessionId)) return setMissing(true);
       if (!skipCheck && !(await sessionHasSets(sync.store, sessionId))) return setConfirming(true);
       await recorder.finishSession(sessionId, { effortRpe: value.value, note: note.trim() === '' ? null : note });
+      await Promise.allSettled([
+        updateAlert(sessionId, null, false),
+        sync.store.transaction(() => sync.store.del(clockKey(sessionId))),
+      ]);
       onDone();
     } catch {
       setFailed(true);

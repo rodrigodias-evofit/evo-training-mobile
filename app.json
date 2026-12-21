@@ -9,6 +9,7 @@
     "userInterfaceStyle": "light",
     "android": {
       "allowBackup": false,
+      "permissions": ["android.permission.SCHEDULE_EXACT_ALARM"],
       "adaptiveIcon": {
         "backgroundColor": "#F4F6F1",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -28,6 +29,7 @@
       ],
       ["expo-sqlite", { "useSQLCipher": true }],
       ["expo-secure-store", { "faceIDPermission": false }],
+      "expo-notifications",
       "expo-sharing"
     ]
   }

@@ -2357,6 +2357,8 @@ export interface components {
             /** @description A repetição vale por lado. */
             perSide: boolean;
             durationSec: number | null;
+            /** @description Intervalo sugerido entre séries, em segundos. O aluno pode ajustar no próprio treino. */
+            restSec?: number | null;
             distanceM: number | null;
             calories: number | null;
             /**
@@ -2521,6 +2523,8 @@ export interface components {
             reps: number | null;
             perSide: boolean;
             durationSec: number | null;
+            /** @description Intervalo sugerido entre séries, em segundos. O aluno pode ajustar no próprio treino. */
+            restSec?: number | null;
             distanceM: number | null;
             calories: number | null;
             /**
@@ -2636,6 +2640,7 @@ export interface components {
             sets: number | null;
             reps: number | null;
             durationSec: number | null;
+            restSec?: number | null;
             distanceM: number | null;
             calories: number | null;
         };
@@ -2774,6 +2779,8 @@ export interface components {
             reps: number | null;
             perSide: boolean;
             durationSec: number | null;
+            /** @description Intervalo sugerido entre séries, em segundos. O aluno pode ajustar no próprio treino. */
+            restSec?: number | null;
             distanceM: number | null;
             calories: number | null;
             /** @enum {string} */

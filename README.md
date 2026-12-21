@@ -4,6 +4,8 @@ Este repositório tem o aplicativo do aluno, feito com Expo 58. O treinador usa 
 
 O [guia visual do Ginga, modelo 7](docs/ginga/README.md) mostra os componentes e o progresso do treino.
 
+O [guia do cronômetro](docs/cronometro.md) explica o intervalo do treinador e o teste com o celular bloqueado.
+
 ## Como começar
 
 Você precisa do Node 24.24.0 e do Yarn 4.19.0 (pelo Corepack).

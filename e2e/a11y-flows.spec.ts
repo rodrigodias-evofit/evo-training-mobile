@@ -124,3 +124,58 @@ test('fluxo 4: o aluno abre as autorizações, lê o texto, ativa e revoga', asy
   await expect(text(page, 'Estado: Revogada')).toBeVisible();
   await expectFlow(page, 'autorização revogada', ['Ativar']);
 });
+
+test('cronômetro usa o descanso do treinador, desconta a pausa e recupera o tempo sem internet', async ({ page, context }) => {
+  await context.setOffline(true);
+  await button(page, 'Iniciar treino').click();
+  await expect(text(page, 'Descanso 01:15')).toBeVisible();
+  await expect(text(page, 'Definido pelo treinador')).toBeVisible();
+  const base = Date.now();
+  const at = (seconds: number) => page.clock.setFixedTime(new Date(base + seconds * 1000));
+  const timer = shown(page, page.getByRole('timer'));
+  await at(0);
+  await button(page, 'Cronometrar série 1 de Agachamento').click();
+  await at(19);
+  await expect(timer).toHaveText('00:19');
+  await expect(timer).toBeInViewport();
+  await button(page, 'Pausar').click();
+  await at(90);
+  await expect(timer).toHaveText('00:19');
+  await button(page, 'Retomar').click();
+  await at(92);
+  await button(page, 'Salvar a série 1 de Agachamento').click();
+  await expect(timer).toHaveText('01:15');
+  await at(107);
+  await expect(timer).toHaveText('01:00');
+  await button(page, 'Ajustar descanso de Agachamento').click();
+  await button(page, '00:30').click();
+  await button(page, 'Aplicar').click();
+  await expect(timer).toHaveText('00:15');
+  await expect(text(page, 'Seu ajuste')).toBeVisible();
+  await at(160);
+  await expect(timer).toHaveText('00:00');
+  await expect(text(page, 'Descanso concluído')).toBeVisible();
+  await button(page, 'Encerrar').click();
+  await expect(text(page, 'Série 00:21 · Descanso 00:30')).toBeVisible();
+  await button(page, 'Cronometrar série 2 de Agachamento').click();
+  await button(page, 'Descansar').click();
+  await expect(timer).toHaveText('00:30');
+  await button(page, 'Ajustar descanso de Agachamento').click();
+  await button(page, 'Usar tempo do treinador · 01:15').click();
+  await expect(timer).toHaveText('01:15');
+  await button(page, 'Zerar').click();
+  await expect(timer).toHaveCount(0);
+});
+
+test('o cronômetro volta ao abrir de novo o treino em andamento', async ({ page, context }) => {
+  await context.setOffline(true);
+  await button(page, 'Iniciar treino').click();
+  const now = Date.now();
+  await page.clock.setFixedTime(new Date(now));
+  await button(page, 'Descansar após a série 1 de Agachamento').click();
+  await expect(shown(page, page.getByRole('timer'))).toHaveText('01:15');
+  await page.goBack();
+  await page.clock.setFixedTime(new Date(now + 48000));
+  await button(page, 'Continuar treino').click();
+  await expect(shown(page, page.getByRole('timer'))).toHaveText('00:27');
+});

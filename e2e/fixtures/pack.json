@@ -62,6 +62,7 @@
                   "reps": 5,
                   "perSide": false,
                   "durationSec": null,
+                  "restSec": 75,
                   "distanceM": null,
                   "calories": null,
                   "loadKind": "kg",
