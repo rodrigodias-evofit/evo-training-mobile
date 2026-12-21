@@ -7,7 +7,7 @@ import { Alert } from '@/components/page';
 import type { LocalStore } from '@/core/db/local-store';
 import { messages } from '@/core/i18n/messages.pt-BR';
 import { theme, type } from '@/core/theme';
-import { clockKey, clockText, DEFAULT_REST, elapsed, setKey, transition, validInterval, type AlertStatus, type Clock, type Command, type Running } from '../clock';
+import { clockKey, clockText, DEFAULT_REST, elapsed, transition, validInterval, type AlertStatus, type Clock, type Command, type Running } from '../clock';
 import { allowExactAlarm, updateAlert } from '../clock-alert';
 import type { AthleteItem } from '../week-view/api';
 
@@ -15,16 +15,16 @@ const t = messages.training.clock;
 type Controls = { clock: Clock; send: (action: Command) => void };
 const ClockContext = createContext<Controls | null>(null);
 
-function useClock() {
+export function useClock() {
   const controls = useContext(ClockContext);
   if (!controls) throw new Error('WorkoutClock');
   return controls;
 }
 
-const restOf = (clock: Clock, item: AthleteItem) => clock.intervals[item.id] ?? item.restSec ?? DEFAULT_REST;
+export const restOf = (clock: Clock, item: AthleteItem) => clock.intervals[item.id] ?? item.restSec ?? DEFAULT_REST;
 
-export function WorkoutClock({ children, store, sessionId, initial, items }: {
-  children: ReactNode; store: LocalStore; sessionId: string; initial: Clock; items: AthleteItem[];
+export function WorkoutClock({ children, store, sessionId, initial, startedAt, title }: {
+  children: ReactNode; store: LocalStore; sessionId: string; initial: Clock; startedAt: number; title: string;
 }) {
   const [clock, setClock] = useState(initial);
   const latest = useRef(initial);
@@ -53,12 +53,11 @@ export function WorkoutClock({ children, store, sessionId, initial, items }: {
     );
   }
 
-  const item = items.find((i) => i.id === clock.active?.itemId);
   return (
     <ClockContext.Provider value={{ clock, send }}>
+      <ClockBar title={title} active={clock.active} startedAt={startedAt} alertStatus={alertStatus} enableExact={enableExact} />
       {children}
       {failed && <Alert>{t.unsaved}</Alert>}
-      {clock.active && item && <ClockBar active={clock.active} item={item} alertStatus={alertStatus} enableExact={enableExact} />}
     </ClockContext.Provider>
   );
 }
@@ -107,98 +106,63 @@ export function IntervalSetting({ item }: { item: AthleteItem }) {
   );
 }
 
-export function useSetClock(item: AthleteItem, setNo: number) {
-  const { clock, send } = useClock();
-  const target = { itemId: item.id, setNo };
-  const key = setKey(target);
-  const active = clock.active && setKey(clock.active) === key ? clock.active : null;
-  const rest = () => send({ kind: 'rest', target, seconds: restOf(clock, item) });
-  return {
-    active, times: clock.times[key], canStart: clock.active?.phase !== 'work',
-    start: () => send({ kind: 'start', target, duration: item.durationSec ?? null }),
-    rest, canRest: !clock.active,
-    afterSave: () => {
-      if (active?.phase === 'work') send({ kind: 'rest', target, seconds: restOf(clock, item), expected: active });
-    },
-  };
-}
-
-export function TimedHeading({ item, setNo }: { item: AthleteItem; setNo: number }) {
-  const { active, times, start, canStart, rest, canRest } = useSetClock(item, setNo);
-  const summary = [
-    times?.work != null && t.workTime(clockText(times.work)),
-    !active && times?.rest != null && t.restTime(clockText(times.rest)),
-  ].filter(Boolean).join(' · ');
-  return (
-    <View>
-      <View style={styles.line}>
-        <Text role="heading" style={[type.name, styles.grow]}>{messages.training.set(setNo)}</Text>
-        {active ? <Text style={styles.status}>{active.startedAt === null ? t.paused : active.phase === 'rest' ? t.restTitle : t.timing}</Text> : (
-          <>
-            {canRest && <Button label={t.rest} variant="link" accessibilityLabel={t.restLabel(item.exerciseName, setNo)} onPress={rest} />}
-            {canStart && (
-              <Pressable role="button" accessibilityLabel={t.startLabel(item.exerciseName, setNo)} onPress={start} style={styles.start}>
-                <Timer size={16} color={theme.accentDark} aria-hidden /><Text style={styles.startText}>{t.start}</Text>
-              </Pressable>
-            )}
-          </>
-        )}
-      </View>
-      {summary && active?.phase !== 'work' ? <Text style={type.detail}>{summary}</Text> : null}
-    </View>
-  );
-}
-
-function ClockBar({ active, item, alertStatus, enableExact }: { active: Running; item: AthleteItem; alertStatus: AlertStatus; enableExact: () => void }) {
-  const { clock, send } = useClock();
+export function useNow() {
   const [now, setNow] = useState(Date.now);
-  const work = active.phase === 'work';
-  const paused = active.startedAt === null;
-  const ms = elapsed(active, now);
-  const left = active.limit === null ? null : active.limit * 1000 - ms;
-  const expired = left === 0;
-  const seconds = left === null ? Math.floor(ms / 1000) : Math.ceil(left / 1000);
-
   useEffect(() => {
     const tick = () => setNow(Date.now());
-    tick();
-    if (paused || expired) return;
     const handle = setInterval(tick, 250);
     const subscription = AppState.addEventListener('change', tick);
     return () => { clearInterval(handle); subscription.remove(); };
-  }, [active, paused, expired]);
+  }, []);
+  return now;
+}
+
+function ClockBar({ title, active, startedAt, alertStatus, enableExact }: {
+  title: string; active: Running | null; startedAt: number; alertStatus: AlertStatus; enableExact: () => void;
+}) {
+  const { send } = useClock();
+  const now = useNow();
+  const total = Math.max(0, Math.floor((now - startedAt) / 1000));
+  const paused = active?.startedAt === null;
+  const ms = active ? elapsed(active, now) : 0;
+  const limit = active?.limit;
+  const seconds = limit == null ? Math.floor(ms / 1000) : Math.ceil(limit - ms / 1000);
+  const expired = limit != null && seconds === 0;
 
   return (
     <View style={styles.bar}>
       <View style={styles.content}>
         <View style={styles.line}>
-          <Text style={styles.phase}>{work ? messages.training.set(active.setNo) : t.restTitle}</Text>
-          <Text numberOfLines={1} style={[styles.caption, styles.grow]}>
-            {!work ? `${messages.training.set(active.setNo)} · ` : ''}{item.exerciseName}
-          </Text>
-          {paused && !expired && <Text style={styles.caption}>{t.paused}</Text>}
+          <View style={styles.grow}>
+            <Text style={styles.caption}>{t.total}</Text>
+            <Text role="timer" accessibilityLabel={t.total} style={styles.digits}>{clockText(total)}</Text>
+          </View>
+          {!active && <Text numberOfLines={1} style={styles.title}>{title}</Text>}
+          {active && (
+            <>
+              <View style={styles.grow}>
+                <Text style={styles.caption}>{paused ? t.paused : active.phase === 'rest' ? t.restTitle : messages.training.set(active.setNo)}</Text>
+                <Text role="timer" accessibilityLabel={active.phase === 'rest' ? t.restTitle : messages.training.set(active.setNo)}
+                  style={[styles.digits, styles.yellow]}>{clockText(seconds)}</Text>
+              </View>
+              {!expired && <Pressable role="button" accessibilityLabel={paused ? t.resume : t.pause} style={styles.icon}
+                onPress={() => send({ kind: paused ? 'resume' : 'pause' })}>
+                {paused ? <Play size={20} color={theme.surface} aria-hidden /> : <Pause size={20} color={theme.surface} aria-hidden />}
+              </Pressable>}
+              <Pressable role="button" accessibilityLabel={t.reset} style={styles.icon} onPress={() => send({ kind: 'reset' })}>
+                <RotateCcw size={19} color={theme.surface} aria-hidden />
+              </Pressable>
+            </>
+          )}
         </View>
-        {expired && <Text role="alert" accessibilityLiveRegion="assertive" style={styles.notice}>{t.finished[active.phase]}</Text>}
-        <View style={[styles.line, styles.controls]}>
-          <Text role="timer" style={[styles.digits, seconds >= 3600 && styles.longTime]}>{clockText(seconds)}</Text>
-          {!expired && <Pressable role="button" accessibilityLabel={paused ? t.resume : t.pause} style={styles.icon}
-            onPress={() => send({ kind: paused ? 'resume' : 'pause' })}>
-            {paused ? <Play size={20} color={theme.surface} aria-hidden /> : <Pause size={20} color={theme.surface} aria-hidden />}
-          </Pressable>}
-          <Pressable role="button" accessibilityLabel={t.reset} style={styles.icon} onPress={() => send({ kind: 'reset' })}>
-            <RotateCcw size={19} color={theme.surface} aria-hidden />
-          </Pressable>
-          <Button label={work ? t.rest : t.stop} onPress={() => work
-            ? send({ kind: 'rest', target: { itemId: item.id, setNo: active.setNo }, seconds: restOf(clock, item) })
-            : send({ kind: 'stop' })} />
-        </View>
-        {active.limit !== null && <View style={styles.track}><View style={[styles.fill, { width: `${100 * ms / (active.limit * 1000)}%` }]} /></View>}
-        {!expired && !paused && (
+        {active && expired && <Text role="alert" style={styles.caption}>{t.finished[active.phase]}</Text>}
+        {limit != null && <View style={styles.track}><View style={[styles.fill, { width: `${100 * ms / (limit * 1000)}%` }]} /></View>}
+        {active && !expired && !paused && (
           alertStatus === 'approximate' ? (
             <Pressable role="button" onPress={enableExact} style={styles.permission}>
               <Text style={styles.caption}>{t.approximate}</Text><Text style={styles.permissionLink}>{t.allowExact}</Text>
             </Pressable>
-          ) : alertStatus === 'denied' || (Platform.OS === 'web' && left !== null)
+          ) : alertStatus === 'denied' || (Platform.OS === 'web' && limit != null)
             ? <Text style={styles.caption}>{Platform.OS === 'web' ? t.web : t.denied}</Text> : null
         )}
       </View>
@@ -214,19 +178,15 @@ const styles = StyleSheet.create({
   option: { minHeight: 44, minWidth: 48, flexGrow: 1, justifyContent: 'center', alignItems: 'center', borderRadius: theme.radius.pill, borderWidth: 1, borderColor: theme.line },
   selected: { backgroundColor: theme.text },
   bright: { color: theme.surface, fontFamily: theme.font.bold },
-  status: { ...type.chip, color: theme.accentDark, paddingVertical: 12 },
-  start: { minHeight: 44, paddingHorizontal: 10, alignItems: 'center', flexDirection: 'row', gap: 5, backgroundColor: theme.tintGreen, borderRadius: theme.radius.sm },
-  startText: { ...type.small, color: theme.accentDark, fontFamily: theme.font.bold },
   bar: { backgroundColor: theme.text },
-  content: { width: '100%', maxWidth: 640, alignSelf: 'center', paddingHorizontal: 12, paddingVertical: 12, gap: 9 },
-  phase: { ...type.chip, color: theme.text, backgroundColor: theme.yellow, paddingHorizontal: 10, paddingVertical: 5, borderRadius: theme.radius.pill, overflow: 'hidden' },
+  content: { width: '100%', maxWidth: 640, alignSelf: 'center', paddingHorizontal: 18, paddingVertical: 8, gap: 6 },
   caption: { ...type.small, color: theme.mutedDark },
   permission: { minHeight: 44, justifyContent: 'center' },
   permissionLink: { ...type.small, color: theme.yellow, textDecorationLine: 'underline' },
-  notice: { ...type.name, color: theme.surface },
-  controls: { gap: 6 },
-  digits: { ...type.hero, fontSize: 32, fontVariant: ['tabular-nums'], flexGrow: 1, flexShrink: 0 },
-  longTime: { fontSize: 23 },
+  title: { ...type.chip, color: theme.text, backgroundColor: theme.yellow, paddingHorizontal: 12, paddingVertical: 6,
+    borderRadius: theme.radius.pill, maxWidth: '60%', overflow: 'hidden' },
+  yellow: { color: theme.yellow },
+  digits: { ...type.hero, fontSize: 26, fontVariant: ['tabular-nums'], flexGrow: 1, flexShrink: 0 },
   icon: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center', borderRadius: theme.radius.sm, borderWidth: 1, borderColor: theme.mutedDark },
   track: { height: 5, backgroundColor: theme.track, borderRadius: 5, overflow: 'hidden' },
   fill: { height: 5, backgroundColor: theme.yellow },

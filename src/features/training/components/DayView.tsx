@@ -13,7 +13,7 @@ import { videoSearchUrl } from '@/core/video-search';
 import { fileSaver } from '../file-saver';
 import { useTraining } from '../hooks';
 import { lastLoadFor, lastWorkout } from '../last-workout';
-import { openSession, setsOf } from '../recorder';
+import { openSession, sessionRows, setsOf } from '../recorder';
 import { downloadWeekPdf } from '../pdf-download';
 import type { AthleteItem, CurrentWeek } from '../week-view/api';
 import { isDeviceDay } from '../offline-week';
@@ -21,24 +21,21 @@ import { OutdatedNotice } from '../week-view/notices';
 import { TodayScreen } from '../week-view/screens';
 import { daysOf, hasWorkout, partsOf } from '../week-view/plan';
 import { DayCard, GlassCard, SectionLabel } from '@/components/ginga';
-import { Exercise } from './exercise';
-import { completedItems } from './progress';
 import { useWeek } from '../week-view/week-provider';
 import { PendingBadge } from './PendingBadge';
-import { loadClock, type Clock } from '../clock';
-import { WorkoutClock, IntervalSetting } from './WorkoutClock';
+import { clockText, loadClock, setKey, type Clock } from '../clock';
+import { WorkoutClock, useClock } from './WorkoutClock';
 import { SetRow } from './SetRow';
 
 const t = messages.training;
 
 interface FrameProps {
   onConsent: () => void;
-  onOpenPending: () => void;
   children: (data: CurrentWeek, header: ReactNode) => ReactNode;
 }
 
 /** Os seis estados e os avisos da tela do treino do dia. */
-function TrainingFrame({ onConsent, onOpenPending, children }: FrameProps) {
+function TrainingFrame({ onConsent, children }: FrameProps) {
   const { state, refresh } = useWeek();
   if (state.status !== 'ready') {
     return <RequestState state={state} offlineHelp={messages.week.offline} onRetry={() => void refresh()} onConsent={onConsent} />;
@@ -49,7 +46,6 @@ function TrainingFrame({ onConsent, onOpenPending, children }: FrameProps) {
       {outdated === 'offline' ? <Notice>{t.offline}</Notice> : null}
       {outdated === 'offline' && isDeviceDay(data) ? <Notice>{t.deviceClock}</Notice> : null}
       {outdated && outdated !== 'offline' ? <OutdatedNotice outdated={outdated} today={data.today} data={data} /> : null}
-      <PendingBadge onOpenPending={onOpenPending} />
     </>
   );
   return children(data, header);
@@ -143,21 +139,23 @@ interface TrainDayProps {
 /** O treino do dia: uma linha por série, com carga, repetições, RPE e "feita". Tudo grava no aparelho primeiro. */
 export function TrainDay({ dayIndex, onConsent, onOpenPending, onFinish, onPain }: TrainDayProps) {
   return (
-    <TrainingFrame onConsent={onConsent} onOpenPending={onOpenPending}>
+    <TrainingFrame onConsent={onConsent}>
       {(data, header) => {
         const day = data.current ? daysOf(data.current).find((one) => one.dayIndex === dayIndex) : undefined;
-        if (!data.current || !day || !hasWorkout(day)) return <Page>{header}<StateEmpty title={messages.week.noWorkout} /></Page>;
-        return <DaySession header={header} key={`${data.current.versionId}:${dayIndex}`} versionId={data.current.versionId} day={day} onFinish={onFinish} onPain={onPain} />;
+        const pending = <PendingBadge onOpenPending={onOpenPending} />;
+        if (!data.current || !day || !hasWorkout(day)) return <Page>{header}{pending}<StateEmpty title={messages.week.noWorkout} /></Page>;
+        return <DaySession pending={pending} header={header} key={`${data.current.versionId}:${dayIndex}`} versionId={data.current.versionId} day={day} onFinish={onFinish} onPain={onPain} />;
       }}
     </TrainingFrame>
   );
 }
 
-function DaySession({ header, versionId, day, onFinish, onPain }: {
-  header: ReactNode;
+function DaySession({ header, pending, versionId, day, onFinish, onPain }: {
+  header: ReactNode; pending: ReactNode;
   versionId: string; day: ReturnType<typeof daysOf>[number]; onFinish: (sessionId: string) => void; onPain: (sessionId: string, exerciseId: string) => void;
 }) {
   const training = useTraining();
+  const [startedAt, setStartedAt] = useState(0);
   const [initialClock, setInitialClock] = useState<Clock | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [saved, setSaved] = useState<Map<string, Omit<SetData, 'performedAt'>>>(new Map());
@@ -170,10 +168,14 @@ function DaySession({ header, versionId, day, onFinish, onPain }: {
     let alive = true;
     void (async () => {
       const id = await recorder.startSession(day.dayIndex, versionId);
-      const [sets, clock] = await Promise.all([setsOf(store, id), loadClock(store, id)]);
+      const [sets, clock, sessions] = await Promise.all([setsOf(store, id), loadClock(store, id), sessionRows(store)]);
+      const session = sessions.find((row) => row.id === id);
+      if (!session) throw new Error('SESSION_NOT_FOUND');
+      const start = Date.parse(session.data.startedAt);
       if (!alive) return;
       setSaved(new Map(sets.map(({ data }) => [`${data.weekItemId}:${data.setNo}`, data])));
-      setInitialClock(clock);
+      setStartedAt(start);
+      setInitialClock({ ...clock, since: clock.since ?? start });
       setSessionId(id);
     })().catch(() => setFailed(true));
     return () => {
@@ -190,74 +192,86 @@ function DaySession({ header, versionId, day, onFinish, onPain }: {
 
   if (failed) return <Alert>{messages.state.error}</Alert>;
   if (!training || !sessionId || !store || !initialClock) return <StateLoading />;
-  const offline = !training.sync.online;
-  const items = day.blocks.flatMap((block) => block.items);
-  const completed = completedItems(items, [...saved.values()]);
-
   return (
-    <WorkoutClock key={sessionId} initial={initialClock} sessionId={sessionId} store={store} items={items}>
-      <Page>
-        {header}
-        <View style={styles.day}>
-          <DayCard badge={messages.week.day(day.dayIndex)} title={day.title || messages.week.dayTitle} />
-          {partsOf(day).map(({ part, blocks }) => (
-            <View key={part} style={styles.part}>
-              {blocks.map((block) => (
-                <View key={block.id} style={styles.block}>
-                  <SectionLabel title={block.title ?? messages.week.kinds[block.kind]} detail={messages.week.exercises(block.items.length)} />
-                  {[...block.items].sort((a, b) => a.position - b.position).map((item) => (
-                    <ItemTrainer
-                      key={item.id} item={item} offline={offline} saved={saved} done={completed.has(item.id)}
-                      suggestionKg={lastLoadFor(training.sync.pack, item.exerciseId)?.loadKg ?? null}
-                      onSave={(setNo, values) => save(item, setNo, values)}
-                      onPain={() => onPain(sessionId, item.exerciseId)}
-                    />
-                  ))}
-                </View>
-              ))}
-            </View>
-          ))}
-          <Button label={t.finish} onPress={() => onFinish(sessionId)} />
-        </View>
-      </Page>
+    <WorkoutClock key={sessionId} initial={initialClock} sessionId={sessionId} store={store} startedAt={startedAt} title={day.title || messages.week.day(day.dayIndex)}>
+      <GuidedDay day={day} header={header} pending={pending} saved={saved} offline={!training.sync.online}
+        suggestion={(item) => lastLoadFor(training.sync.pack, item.exerciseId)?.loadKg ?? null}
+        onSave={save} onFinish={() => onFinish(sessionId)} onPain={(item) => onPain(sessionId, item.exerciseId)} />
     </WorkoutClock>
   );
 }
 
-function ItemTrainer({ item, offline, saved, done, suggestionKg, onSave, onPain }: {
-  item: AthleteItem; offline: boolean; done: boolean; saved: Map<string, Omit<SetData, 'performedAt'>>; suggestionKg: number | null;
-  onSave: (setNo: number, values: { loadKg: number | null; reps: number | null; rpe: number | null; done: boolean }) => Promise<void>;
-  onPain: () => void;
+type Saved = Omit<SetData, 'performedAt'>;
+const c = t.clock;
+
+function GuidedDay({ day, header, pending, saved, offline, suggestion, onSave, onFinish, onPain }: {
+  day: ReturnType<typeof daysOf>[number]; header: ReactNode; pending: ReactNode; saved: Map<string, Saved>; offline: boolean;
+  suggestion: (item: AthleteItem) => number | null;
+  onSave: (item: AthleteItem, n: number, values: Pick<Saved, 'loadKg' | 'reps' | 'rpe' | 'done'>) => Promise<void>;
+  onFinish: () => void; onPain: (item: AthleteItem) => void;
 }) {
-  const sets = Array.from({ length: item.sets ?? 1 }, (_, i) => i + 1);
+  const { clock } = useClock();
+  const [review, setReview] = useState(false);
+  const [edit, setEdit] = useState<string | null>(null);
+  const exercises = partsOf(day).flatMap(({ blocks }) => blocks.flatMap((block) =>
+    [...block.items].sort((a, b) => a.position - b.position).map((item) => ({ item, block }))));
+  const steps = exercises.flatMap(({ item, block }, index) =>
+    Array.from({ length: item.sets ?? 1 }, (_, i) => ({
+      key: setKey({ itemId: item.id, setNo: i + 1 }), item, block, index, setNo: i + 1,
+    })));
+  const done = steps.filter(({ key }) => saved.get(key)?.done);
+  const selected = clock.active ? setKey(clock.active) : edit;
+  const current = steps.find(({ key }) => key === selected) ?? steps.find(({ key }) => !saved.get(key)?.done);
+  const rest = done.reduce((sum, { key }) => sum + (clock.times[key]?.rest ?? 0), 0);
+  const item = current?.item;
+  const video = item?.videoQuery;
   return (
-    <GlassCard>
-      <Exercise item={item} done={done} video={item.videoQuery ? (
-        <Button variant="link" href={videoSearchUrl(item.videoQuery)} disabled={offline} label={offline ? t.videoOffline : messages.week.video.toLowerCase()}
-          accessibilityLabel={offline ? messages.week.videoOfflineLabel(item.exerciseName) : messages.week.videoLabel(item.exerciseName)}
-          onPress={() => void Linking.openURL(videoSearchUrl(item.videoQuery ?? '')).catch(() => undefined)} />
-      ) : null} />
-      {suggestionKg === null ? null : <Text style={type.detail}>{t.lastLoad(formatKg(suggestionKg))}</Text>}
-      <IntervalSetting item={item} />
-      <View style={styles.actions}>
-        <Button variant="secondary" label={t.pain} accessibilityLabel={t.painLabel(item.exerciseName)} onPress={onPain} />
+    <Page key={current?.key ?? 'summary'}>
+      {header}
+      {current && item ? (
+        <View style={styles.block}>
+          <SectionLabel title={current.block.title || messages.week.kinds[current.block.kind]}
+            detail={c.position(current.index + 1, exercises.length)} />
+          <GlassCard>
+            <SetRow item={item} setNo={current.setNo} suggestionKg={suggestion(item)} saved={saved.get(current.key) ?? null}
+              video={video ? (
+                <Button variant="link" href={videoSearchUrl(video)} disabled={offline} label={offline ? t.videoOffline : messages.week.video.toLowerCase()}
+                  accessibilityLabel={offline ? messages.week.videoOfflineLabel(item.exerciseName) : messages.week.videoLabel(item.exerciseName)}
+                  onPress={() => void Linking.openURL(videoSearchUrl(video)).catch(() => undefined)} />
+              ) : null}
+              onPain={() => onPain(item)}
+              onSave={async (values) => {
+                await onSave(item, current.setNo, values);
+                setEdit(null);
+                setReview(false);
+              }} />
+          </GlassCard>
+        </View>
+      ) : (
+        <DayCard badge={day.title || messages.week.day(day.dayIndex)} title={steps.length ? c.complete : messages.week.noWorkout} />
+      )}
+      <View style={styles.stack}>
+        <Text style={type.detail}>{c.summary(done.length, clockText(rest))}</Text>
+        {!clock.active && <Button variant={current ? 'link' : 'primary'} label={t.finish} onPress={onFinish} />}
+        {edit && <Button variant="link" label={c.closeReview} onPress={() => setEdit(null)} />}
+        {!clock.active && done.length > 0 && !edit && (
+          <Button variant="secondary" label={review ? c.closeReview : c.review} onPress={() => setReview(!review)} />
+        )}
+        {review && !clock.active && !edit && done.map(({ key, item: exercise, setNo }) => {
+          const times = clock.times[key];
+          const detail = [times?.work != null && clockText(times.work), times?.rest != null && c.restTime(clockText(times.rest))].filter(Boolean);
+          return <Button key={key} variant="link" accessibilityLabel={c.edit(exercise.exerciseName, setNo)}
+            label={[exercise.exerciseName, t.set(setNo), ...detail].join(' · ')} onPress={() => { setEdit(key); setReview(false); }} />;
+        })}
       </View>
-      {sets.map((setNo) => (
-        <SetRow
-          key={setNo} item={item} setNo={setNo} suggestionKg={suggestionKg}
-          saved={saved.get(`${item.id}:${setNo}`) ?? null} onSave={(values) => onSave(setNo, values)}
-        />
-      ))}
-    </GlassCard>
+      {pending}
+    </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  day: { gap: 22 },
-  part: { gap: 18 },
   block: { gap: 12 },
   list: { gap: 4 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   stack: { gap: 8 },
   text: type.body,
 });

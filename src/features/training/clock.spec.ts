@@ -55,3 +55,28 @@ it('não abre um descanso atrasado ao terminar de salvar uma série já zerada',
   const reset = transition(running, { kind: 'reset' }, 200);
   expect(transition(reset, { ...rest, expected: running.active! }, 300)).toBe(reset);
 });
+
+it('separa execução e descanso ao retornar depois do prazo e apaga só o rascunho já salvo', () => {
+  const fields = { kg: '40', reps: '5', rpe: '7' };
+  const running = transition({ ...emptyClock(), since: 1000 }, rest, 21000);
+  const filled = transition(running, { kind: 'draft', target, fields }, 24500);
+  expect(filled.active).toBe(running.active);
+  expect(filled.drafts?.['ex:1']).toEqual(fields);
+  const completed = transition(filled, { kind: 'complete', target, editing: false }, 111000);
+  expect(completed.times['ex:1']).toEqual({ work: 20, rest: 75 });
+  expect(completed.since).toBe(96000);
+  expect(completed.active).toBeNull();
+  expect(completed.drafts).toEqual({});
+  const next = transition(completed, { kind: 'complete', target: { ...target, setNo: 2 }, editing: false }, 116000);
+  expect(next.times['ex:2']).toEqual({ work: 20 });
+  const corrected = transition(next, { kind: 'complete', target, editing: true }, 130000);
+  expect(corrected.times).toEqual(next.times);
+  expect(corrected.since).toBe(next.since);
+});
+
+it('salvar durante o descanso só conta a parte que já passou', () => {
+  const clock = transition({ ...emptyClock(), since: 0 }, rest, 30000);
+  const completed = transition(clock, { kind: 'complete', target, editing: false }, 40000);
+  expect(completed.times['ex:1']).toEqual({ work: 30, rest: 10 });
+  expect(completed.since).toBe(40000);
+});

@@ -381,6 +381,15 @@ export const messages = {
   // Treino do dia, registro sem internet e envio em lotes (HIST-ET-019).
   training: {
     clock: {
+      total: 'Tempo total', review: 'Revisar séries', closeReview: 'Voltar ao treino', complete: 'Todas as séries concluídas',
+      position: (n: number, total: number) => `Exercício ${n} de ${total}`,
+      series: (n: number, total: number) => `Série ${n} de ${total}`,
+      summary: (n: number, time: string) => `${n} ${n === 1 ? 'série concluída' : 'séries concluídas'} · Descanso ${time}`,
+      edit: (name: string, n: number) => `Revisar série ${n} de ${name}`,
+      shortcut: (name: string, n: number) => `Iniciar descanso de ${name} após a série ${n}`,
+      restNow: 'Iniciar descanso', skip: 'Salvar sem descanso', next: 'Salvar e avançar', correct: 'Salvar correção',
+      duringRest: 'Registre os dados agora. A série será salva ao fim do descanso.',
+      retry: 'Corrija os campos e salve a série para avançar.',
       title: 'Cronômetro', start: 'Cronometrar', pause: 'Pausar', resume: 'Retomar', reset: 'Zerar', stop: 'Encerrar',
       rest: 'Descansar', restTitle: 'Descanso', paused: 'Pausado', adjust: 'Ajustar', apply: 'Aplicar', cancel: 'Cancelar',
       startLabel: (name: string, n: number) => `Cronometrar série ${n} de ${name}`,

@@ -1,17 +1,46 @@
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import { Button } from '@/components/button';
 import { Field } from '@/components/fields';
 import { Alert, Notice, Page } from '@/components/page';
 import { StateEmpty, StateLoading } from '@/components/states';
 import { messages } from '@/core/i18n/messages.pt-BR';
-import { clockKey } from '../clock';
+import { GlassCard } from '@/components/ginga';
+import type { LocalStore } from '@/core/db/local-store';
+import { type } from '@/core/theme';
+import { clockKey, clockText, loadClock } from '../clock';
+import { useNow } from './WorkoutClock';
 import { updateAlert } from '../clock-alert';
 import { useTraining } from '../hooks';
-import { sessionHasSets, sessionRows } from '../recorder';
+import { sessionHasSets, sessionRows, setsOf } from '../recorder';
 import { NOTE_MAX, noteOk, optional, parseEffort } from '../validation';
 
 const t = messages.training;
+
+function WorkoutSummary({ store, id }: { store: LocalStore; id: string }) {
+  const [summary, setSummary] = useState<{ start: number; sets: number; rest: number }>();
+  const now = useNow();
+  useEffect(() => {
+    let alive = true;
+    void Promise.all([sessionRows(store), setsOf(store, id), loadClock(store, id)]).then(([sessions, sets, clock]) => {
+      const session = sessions.find((s) => s.id === id);
+      if (!alive || !session) return;
+      const done = sets.filter(({ data }) => data.done);
+      setSummary({
+        start: Date.parse(session.data.startedAt), sets: done.length,
+        rest: done.reduce((sum, { data }) => sum + (clock.times[`${data.weekItemId}:${data.setNo}`]?.rest ?? 0), 0),
+      });
+    }).catch(() => undefined);
+    return () => { alive = false; };
+  }, [store, id]);
+  if (!summary) return null;
+  return (
+    <GlassCard>
+      <Text style={type.name}>{t.clock.total} · {clockText(Math.max(0, Math.floor((now - summary.start) / 1000)))}</Text>
+      <Text style={type.detail}>{t.clock.summary(summary.sets, clockText(summary.rest))}</Text>
+    </GlassCard>
+  );
+}
 
 /** Fim do treino: esforço e nota. Sem nenhuma série salva, pergunta antes de finalizar (RF-5.4, L-52). */
 export function FinishForm({ sessionId, onDone }: { sessionId: string; onDone: () => void }) {
@@ -53,6 +82,7 @@ export function FinishForm({ sessionId, onDone }: { sessionId: string; onDone: (
 
   return (
     <Page title={t.finishTitle}>
+      <WorkoutSummary id={sessionId} store={sync.store} />
       <Field label={t.effort} value={effort} onChangeText={setEffort} keyboardType="decimal-pad" inputMode="decimal" error={errors.effort} />
       <Field label={t.note} help={t.noteHelp} value={note} onChangeText={setNote} multiline maxLength={NOTE_MAX + 1} error={errors.note} />
       {confirming ? (

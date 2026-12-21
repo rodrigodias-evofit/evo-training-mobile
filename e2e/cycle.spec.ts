@@ -115,9 +115,9 @@ test('ciclo real: 20 séries sem internet, contador zera com a rede de volta, 1 
     await expect(counter(page)).toHaveText('1 para enviar'); // a sessão
 
     const setRows = shown(page, page.locator('[aria-label^="Série "][aria-label*=": "]'));
-    await expect(setRows).toHaveCount(SETS);
+    await expect(setRows).toHaveCount(1);
     for (let i = 0; i < SETS; i++) {
-      const row = setRows.nth(i);
+      const row = setRows.first();
       await row.getByLabel('Repetições').fill('5');
       await row.getByLabel('Carga (kg)').fill('40');
       const label = await row.getAttribute('aria-label');

@@ -85,6 +85,9 @@ async function trainOffline(page: Page, context: BrowserContext) {
     expect(elapsed, `salvar a série ${setNo} de ${name}`).toBeLessThanOrEqual(200);
   }
   await expect(counter(page)).toHaveText('21 para enviar');
+  await expect(text(page, 'Todas as séries concluídas')).toBeVisible();
+  await expect(text(page, '20 séries concluídas · Descanso 00:00')).toBeVisible();
+  await expect(button(page, 'Finalizar treino')).toBeVisible();
 }
 
 test('critério 15: 20 séries sem internet; com a rede de volta o contador zera e o servidor tem 21 ids, sem duplicata', async ({ page, context, request }) => {

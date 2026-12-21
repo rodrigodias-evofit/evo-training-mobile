@@ -9,11 +9,14 @@ export interface Running extends Target {
   accumulated: number;
   limit: number | null;
 }
+export interface SetDraft { kg: string; reps: string; rpe: string }
 interface Times { work?: number; rest?: number }
 export interface Clock {
   active: Running | null;
   intervals: Record<string, number>;
   times: Record<string, Times>;
+  drafts?: Record<string, SetDraft>;
+  since?: number;
 }
 export const emptyClock = (): Clock => ({ active: null, intervals: {}, times: {} });
 export const clockKey = (id: string) => `training.clock.v1.${id}`;
@@ -54,6 +57,8 @@ export function clockText(seconds: number) {
 }
 
 export type Command =
+  | { kind: 'draft'; target: Target; fields: SetDraft }
+  | { kind: 'complete'; target: Target; editing: boolean }
   | { kind: 'start'; target: Target; duration: number | null }
   | { kind: 'rest'; target: Target; seconds: number; expected?: Running }
   | { kind: 'adjust'; itemId: string; seconds: number }
@@ -68,9 +73,29 @@ function stop(clock: Clock, now: number): Clock {
   return { ...clock, active: null, times: { ...clock.times, [key]: pair } };
 }
 
+// A série livre ocupa o tempo entre o término do último descanso e o toque do aluno.
+function recordWork(clock: Clock, target: Target, now: number) {
+  if (clock.active) return stop(clock, now);
+  const key = setKey(target);
+  if (clock.since === undefined || clock.times[key]?.work !== undefined) return clock;
+  const work = Math.max(0, Math.floor((now - clock.since) / 1000));
+  return { ...clock, times: { ...clock.times, [key]: { work } } };
+}
+
 export function transition(clock: Clock, action: Command, now: number): Clock {
   const a = clock.active;
   switch (action.kind) {
+    case 'draft':
+      return { ...clock, drafts: { ...clock.drafts, [setKey(action.target)]: action.fields } };
+    case 'complete': {
+      const key = setKey(action.target);
+      if (a && setKey(a) !== key) return clock;
+      const drafts = { ...clock.drafts };
+      delete drafts[key];
+      if (action.editing) return { ...clock, drafts };
+      const end = a?.phase === 'rest' ? deadline(a) : null;
+      return { ...recordWork(clock, action.target, now), drafts, since: Math.min(end ?? now, now) };
+    }
     case 'start':
       if (a?.phase === 'work') return clock;
       return { ...stop(clock, now), active: { ...action.target, phase: 'work', startedAt: now, accumulated: 0, limit: action.duration } };
@@ -78,7 +103,7 @@ export function transition(clock: Clock, action: Command, now: number): Clock {
       // Se o aluno zerou ou trocou a série enquanto o registro era salvo, respeita a ação mais recente.
       if (action.expected && action.expected !== a) return clock;
       if (a && (a.phase === 'rest' || setKey(a) !== setKey(action.target))) return clock;
-      return { ...stop(clock, now), active: { ...action.target, phase: 'rest', startedAt: now, accumulated: 0, limit: action.seconds } };
+      return { ...recordWork(clock, action.target, now), active: { ...action.target, phase: 'rest', startedAt: now, accumulated: 0, limit: action.seconds } };
     case 'adjust': {
       if (!validInterval(action.seconds)) return clock;
       const active = a?.itemId === action.itemId && a.phase === 'rest' ? { ...a, limit: action.seconds } : a;
